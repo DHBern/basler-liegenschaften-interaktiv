@@ -1,6 +1,7 @@
 // js/sidebar.js
 import { state } from './state.js';
 import { getMarkerColor } from './map.js';
+import { renderSourceFootnotes } from './profile.js';
 
 let lastPropertyId = null;
 
@@ -106,7 +107,7 @@ function renderSidebarContent() {
             html += `<details style="margin-bottom: 15px; font-size: 12px; color: #666; cursor: pointer;">
                         <summary style="outline: none; font-style: italic;">Name Variants</summary>
                         <ul style="margin: 5px 0 0 20px; padding: 0; color: #444;">
-                            ${actor.variants.map(v => `<li>${v}</li>`).join('')}
+                            ${actor.variants.map(v => `<li>${v}${renderSourceFootnotes(actor.src?.variants?.[v])}</li>`).join('')}
                         </ul>
                      </details>`;
         } else {
@@ -115,7 +116,7 @@ function renderSidebarContent() {
 
         // 4) Removed class and affiliation, keeping Occupation
         if (actor.occ) {
-            html += `<div class="profile-section"><span class="profile-label">Occupation</span>${actor.occ.join(', ')}</div>`;
+            html += `<div class="profile-section"><span class="profile-label">Occupation</span>${actor.occ.map(o => `${o}${renderSourceFootnotes(actor.src?.occ?.[o])}`).join(', ')}</div>`;
         }
         
         // 2) Relationships List
@@ -128,9 +129,10 @@ function renderSidebarContent() {
                 targetIds.forEach(tId => {
                     const targetActor = state.personsData[tId];
                     const tName = targetActor ? targetActor.n : tId;
+                    const relFootnotes = renderSourceFootnotes(actor.src?.rel?.[`${role}|${tId}`]);
                     
                     // Push each formatted string into the array
-                    relLinks.push(`${role} to <a href="#" onclick="window.showPersonProfile('${tId}'); return false;" style="color: #0076ff; text-decoration: none;">${tName}</a>`);
+                    relLinks.push(`${role} to <a href="#" onclick="window.showPersonProfile('${tId}'); return false;" style="color: #0076ff; text-decoration: none;">${tName}</a>${relFootnotes}`);
                 });
             }
             

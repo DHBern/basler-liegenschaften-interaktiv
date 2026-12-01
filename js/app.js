@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { map, propertyLayer, institutionLayer, cityWallLayer, updateMap, drawInstitutions, updateLegend, focusProperty, highlightLegendCategory, resetLegendHighlight, toggleLegendFilter } from './map.js';
 import { renderSidebar, closeBottomPanel, selectOwnerInSidebar, renderBottomTimeline } from './sidebar.js';
 import { showPersonProfile, closeProfile } from './profile.js';
-import { openModal, closeModal, changeImage, setupModalInteractions } from './modal.js';
+import { openModal, closeModal, changeImage, setupModalInteractions, downloadDocumentXml } from './modal.js';
 
 // 1. Expose specific UI functions to the global window 
 // (Required because our inline HTML strings use onclick="window.functionName()")
@@ -12,6 +12,7 @@ window.closeProfile = closeProfile;
 window.openModal = openModal;
 window.closeModal = closeModal;
 window.changeImage = changeImage;
+window.downloadDocumentXml = downloadDocumentXml;
 window.closeBottomPanel = closeBottomPanel;
 window.selectOwnerInSidebar = selectOwnerInSidebar;
 window.focusProperty = focusProperty;

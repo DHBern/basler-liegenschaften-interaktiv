@@ -1,6 +1,28 @@
 // js/profile.js
 import { state } from './state.js';
 
+export function renderSourceFootnotes(docIds) {
+    if (!docIds) return '';
+    const list = Array.isArray(docIds) ? docIds : [docIds];
+    const seen = new Set();
+    const resolved = [];
+    list.forEach(id => {
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        const doc = state.documentsData[id];
+        if (doc) {
+            resolved.push({ id, year: doc.y });
+        }
+    });
+    if (resolved.length === 0) return '';
+    resolved.sort((a, b) => (a.year || 0) - (b.year || 0));
+    const links = resolved.map(({ id, year }) => {
+        const label = year || '?';
+        return `<a href="#" class="doc-footnote" onclick="window.openModal('${id}'); event.stopPropagation(); return false;" title="Open source document (${label})">${label}</a>`;
+    });
+    return `<sup class="doc-footnotes">[${links.join(', ')}]</sup>`;
+}
+
 export function showPersonProfile(personId) {
     const actor = state.personsData[personId];
     if (!actor) return;
@@ -26,7 +48,7 @@ export function showPersonProfile(personId) {
         html += `<details style="margin-bottom: 15px; font-size: 12px; color: #666; cursor: pointer;">
                     <summary style="outline: none; font-style: italic;">Name Variants</summary>
                     <ul style="margin: 5px 0 0 20px; padding: 0; color: #444;">
-                        ${actor.variants.map(v => `<li>${v}</li>`).join('')}
+                        ${actor.variants.map(v => `<li>${v}${renderSourceFootnotes(actor.src?.variants?.[v])}</li>`).join('')}
                     </ul>
                  </details>`;
     } else {
@@ -37,7 +59,7 @@ export function showPersonProfile(personId) {
     if (actor.occ && actor.occ.length > 0) {
         html += `<div style="margin-bottom: 10px; font-size: 13px;">
                     <span style="font-weight: bold; display: block; color: #555; margin-bottom: 2px;">Occupation</span>
-                    ${actor.occ.join(', ')}
+                    ${actor.occ.map(o => `${o}${renderSourceFootnotes(actor.src?.occ?.[o])}`).join(', ')}
                  </div>`;
     }
     
@@ -50,7 +72,8 @@ export function showPersonProfile(personId) {
             targetIds.forEach(tId => {
                 const targetActor = state.personsData[tId];
                 const tName = targetActor ? targetActor.n : tId;
-                html += `<li>Is ${role} to <a href="#" onclick="window.showPersonProfile('${tId}'); return false;" style="color: #0076ff; text-decoration: none;">${tName}</a></li>`;
+                const relFootnotes = renderSourceFootnotes(actor.src?.rel?.[`${role}|${tId}`]);
+                html += `<li>Is ${role} to <a href="#" onclick="window.showPersonProfile('${tId}'); return false;" style="color: #0076ff; text-decoration: none;">${tName}</a>${relFootnotes}</li>`;
             });
         }
         html += `</ul></div>`;
