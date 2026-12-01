@@ -1,5 +1,6 @@
 // js/profile.js
 import { state } from './state.js';
+import { renderSidebarContent } from './sidebar.js';
 
 export function renderSourceFootnotes(docIds) {
     if (!docIds) return '';
@@ -24,14 +25,41 @@ export function renderSourceFootnotes(docIds) {
 }
 
 export function showPersonProfile(personId) {
-    const actor = state.personsData[personId];
-    if (!actor) return;
+    if (!state.personsData[personId]) return;
+    const top = state.profileStack[state.profileStack.length - 1];
+    if (top !== personId) {
+        state.profileStack.push(personId);
+    }
+    renderSidebarContent();
+}
 
-    // 1. Gather Owned Properties (and get their addresses!)
-    let ownedProperties = [];
+export function closeProfile() {
+    if (state.profileStack.length > 0) {
+        state.profileStack.pop();
+        renderSidebarContent();
+    }
+}
+
+export function navigateBreadcrumb(depth) {
+    if (depth === -1) {
+        state.selectedPerson = null;
+        state.profileStack = [];
+    } else if (depth === 0) {
+        state.profileStack = [];
+    } else if (depth > 0) {
+        state.profileStack = state.profileStack.slice(0, depth);
+    }
+    renderSidebarContent();
+}
+
+export function buildDrilledProfileHtml(personId) {
+    const actor = state.personsData[personId];
+    if (!actor) return '';
+
+    const ownedProperties = [];
     state.propertyData.forEach(p => {
-        let ownsThis = (p.h || []).some(record => {
-            let ids = Array.isArray(record.p) ? record.p : [record.p];
+        const ownsThis = (p.h || []).some(record => {
+            const ids = Array.isArray(record.p) ? record.p : [record.p];
             return ids.includes(personId);
         });
         if (ownsThis) {
@@ -39,71 +67,54 @@ export function showPersonProfile(personId) {
         }
     });
 
-    // 2. Build HTML (Matching the beautiful sidebar style)
-    let html = `<div style="margin-bottom: 0;">
-                    <h3 style="margin-top: 0; margin-bottom: 5px; color: #2c3e50; font-family: inherit;">${actor.n || "Unknown Actor"}</h3>`;
-    
-    // Name Variants
+    let html = `<div class="actor-card">
+                    <h3 class="actor-card-name">${actor.n || 'Unknown Actor'}</h3>`;
+
     if (actor.variants && actor.variants.length > 0) {
-        html += `<details style="margin-bottom: 15px; font-size: 12px; color: #666; cursor: pointer;">
-                    <summary style="outline: none; font-style: italic;">Name Variants</summary>
-                    <ul style="margin: 5px 0 0 20px; padding: 0; color: #444;">
+        html += `<details class="variants-details">
+                    <summary>Name Variants (${actor.variants.length})</summary>
+                    <ul>
                         ${actor.variants.map(v => `<li>${v}${renderSourceFootnotes(actor.src?.variants?.[v])}</li>`).join('')}
                     </ul>
                  </details>`;
-    } else {
-        html += `<div style="margin-bottom: 15px;"></div>`;
     }
 
-    // Occupation
     if (actor.occ && actor.occ.length > 0) {
-        html += `<div style="margin-bottom: 10px; font-size: 13px;">
-                    <span style="font-weight: bold; display: block; color: #555; margin-bottom: 2px;">Occupation</span>
+        html += `<div class="profile-section">
+                    <span class="profile-label">Occupation</span>
                     ${actor.occ.map(o => `${o}${renderSourceFootnotes(actor.src?.occ?.[o])}`).join(', ')}
                  </div>`;
     }
-    
-    // Relationships
+
     if (actor.rel && Object.keys(actor.rel).length > 0) {
-        html += `<div style="margin-bottom: 10px; font-size: 13px;">
-                    <span style="font-weight: bold; display: block; color: #555; margin-bottom: 2px;">Relationships</span>
-                    <ul style="margin: 0; padding-left: 20px;">`;
+        html += `<div class="profile-section">
+                    <span class="profile-label">Relationships</span>
+                    <ul class="profile-list">`;
         for (const [role, targetIds] of Object.entries(actor.rel)) {
             targetIds.forEach(tId => {
                 const targetActor = state.personsData[tId];
                 const tName = targetActor ? targetActor.n : tId;
                 const relFootnotes = renderSourceFootnotes(actor.src?.rel?.[`${role}|${tId}`]);
-                html += `<li>Is ${role} to <a href="#" onclick="window.showPersonProfile('${tId}'); return false;" style="color: #0076ff; text-decoration: none;">${tName}</a>${relFootnotes}</li>`;
+                html += `<li>Is ${role} to <a href="#" class="actor-link" onclick="window.showPersonProfile('${tId}'); return false;">${tName}</a>${relFootnotes}</li>`;
             });
         }
         html += `</ul></div>`;
     }
 
-    // Owned Properties
     if (ownedProperties.length > 0) {
-        html += `<div style="margin-top: 15px; font-size: 13px;">
-                    <span style="font-weight: bold; display: block; color: #555; margin-bottom: 5px;">Known Properties Owned</span>
-                    <ul style="margin: 0; padding-left: 20px;">`;
+        html += `<div class="profile-section" style="margin-top: 12px;">
+                    <span class="profile-label">Known Properties Owned (${ownedProperties.length})</span>
+                    <ul class="profile-list">`;
         ownedProperties.forEach(prop => {
-            html += `<li><a href="#" onclick="window.focusProperty('${prop.id}'); window.selectOwnerInSidebar('${personId}'); window.closeProfile(); return false;" style="color: #0076ff; text-decoration: none;">${prop.adrs}</a></li>`;
+            html += `<li><a href="#" class="actor-link" onclick="window.focusProperty('${prop.id}'); window.selectOwnerInSidebar('${personId}'); return false;">${prop.adrs}</a></li>`;
         });
         html += `</ul></div>`;
     }
 
-    html += `<div style="margin-top: 15px; padding-top: 10px; border-top: 1px dashed #ccc; font-size: 11px; color: #888; font-style: italic; line-height: 1.3;">
+    html += `<div class="marginalia-note">
                 Please note person information has only been identified on property and neighbor-level.
              </div>`;
-
     html += `</div>`;
-    
-    // Close button
-    html += `<button onclick="window.closeProfile()" style="position: absolute; top: 10px; right: 10px; background: none; border: none; font-size: 20px; cursor: pointer; color: #888; line-height: 1;">&times;</button>`;
 
-    const profileDiv = document.getElementById('person-profile');
-    profileDiv.innerHTML = html;
-    profileDiv.style.display = 'block';
-}
-
-export function closeProfile() {
-    document.getElementById('person-profile').style.display = 'none';
+    return html;
 }

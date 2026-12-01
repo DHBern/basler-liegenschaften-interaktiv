@@ -4,21 +4,32 @@ export const state = {
     personsData: {},
     documentsData: {},
     institutionData: [],
-    
+
     currentProperty: null,
+    selectedPerson: null,
+    selectedInstitution: null,
+    profileStack: [],
+    sidebarCollapsed: false,
+
     currentSelectedYear: 1450,
     currentView: 'owners',
     activeFilter: null,
-    
-    // NEW properties for mapping
-    colorMode: 'group', // 'concept', 'zunft', 'gewerbe'
-    occupationLookup: {}, // Maps raw occupation string -> { concept, zunft, gewerbe }
+
+    colorMode: 'group',
+    occupationLookup: {},
     palettes: {
+        group: {},
         concept: {},
         zunft: {},
         gewerbe: {}
     },
-    COLOR_OTHER: '#808080',
+    COLOR_OTHER: '#8E887E',
     priceScales: {},
     priceGraphMode: 'absolute', // 'absolute' or 'relative'
+
+    potentialMatches: {},
+    potentialMatchHomonyms: {},
+    potentialMatchesLoaded: false,
+    actorProperties: {},
+    showingAllMatchesOnMap: false
 };

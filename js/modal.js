@@ -10,8 +10,10 @@ let currentImages = [];
 let currentImgIndex = 0;
 let currentZoom = 1;
 let isDragging = false;
-let startX, startY;
-let translateX = 0, translateY = 0;
+let startX = 0;
+let startY = 0;
+let translateX = 0;
+let translateY = 0;
 
 function getStreetId(dossierId) {
     if (!dossierId) return null;
@@ -120,7 +122,26 @@ export async function downloadDocumentXml(docId, btnEl) {
 }
 
 function updateTransform() {
-    document.getElementById('viewer-img').style.transform = `translate(${translateX}px, ${translateY}px) scale(${currentZoom})`;
+    const img = document.getElementById('viewer-img');
+    if (img) {
+        img.style.transform = `translate(${translateX}px, ${translateY}px) scale(${currentZoom})`;
+    }
+    const zoomLabel = document.getElementById('zoom-level');
+    if (zoomLabel) {
+        zoomLabel.textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+}
+
+export function zoomImage(delta) {
+    currentZoom = Math.min(Math.max(0.25, currentZoom + delta), 10);
+    updateTransform();
+}
+
+export function resetImageZoom() {
+    currentZoom = 1;
+    translateX = 0;
+    translateY = 0;
+    updateTransform();
 }
 
 export function openModal(docId) {
@@ -130,22 +151,22 @@ export function openModal(docId) {
     const streetId = getStreetId(doc.dossier);
     const actionsHtml = streetId ? `
         <div class="modal-actions">
-            <button class="xml-download-btn" onclick="window.downloadDocumentXml('${docId}', this)">&#11015; Download Document XML</button>
+            <button class="xml-download-btn" type="button" onclick="window.downloadDocumentXml('${docId}', this)">&#11015; Download Document XML</button>
             <a class="xml-github-link" href="${XML_REPO_BLOB_BASE}/street_${streetId}.xml" target="_blank" rel="noopener noreferrer">View Street XML on GitHub &#8599;</a>
             <span id="xml-download-status" class="xml-status"></span>
         </div>
     ` : '';
 
     document.getElementById('modal-text-content').innerHTML = `
-        <h2 style="margin:0 0 5px 0; color: #0076ff;">Document: ${doc.y}</h2>
-        <p style="font-size: 15px; margin:0; line-height: 1.5; color:#333;">${doc.txt || 'No summary generated yet.'}</p>
-        <p style="font-size: 11px; margin-top:5px; margin-bottom:0; color: #888;">ID: ${docId}</p>
+        <h2 class="modal-doc-title">Document: ${doc.y}</h2>
+        <p class="modal-doc-summary">${doc.txt || 'No summary generated yet.'}</p>
+        <p class="modal-doc-id">ID: ${docId}</p>
         ${actionsHtml}
     `;
 
     currentImages = Array.isArray(doc.img) ? doc.img : (doc.img ? [doc.img] : []);
-    currentImages = currentImages.filter(url => url.trim() !== ""); 
-    
+    currentImages = currentImages.filter(url => url && url.trim() !== '');
+
     const viewerArea = document.getElementById('image-viewer-area');
     if (currentImages.length > 0) {
         viewerArea.style.display = 'flex';
@@ -164,6 +185,7 @@ export function closeModal(event) {
 }
 
 export function changeImage(direction) {
+    if (currentImages.length === 0) return;
     currentImgIndex += direction;
     if (currentImgIndex >= currentImages.length) currentImgIndex = 0;
     if (currentImgIndex < 0) currentImgIndex = currentImages.length - 1;
@@ -183,18 +205,19 @@ function updateImageViewer() {
 
 export function setupModalInteractions() {
     const viewerArea = document.getElementById('image-viewer-area');
-    
-    viewerArea.addEventListener('wheel', function(e) {
+    if (!viewerArea) return;
+
+    viewerArea.addEventListener('wheel', function (e) {
         e.preventDefault();
         const zoomSpeed = 0.05;
         const delta = e.deltaY > 0 ? -1 : 1;
-        currentZoom += delta * (currentZoom * zoomSpeed * 2); 
-        currentZoom = Math.min(Math.max(0.2, currentZoom), 10); 
+        currentZoom += delta * (currentZoom * zoomSpeed * 2);
+        currentZoom = Math.min(Math.max(0.25, currentZoom), 10);
         updateTransform();
     }, { passive: false });
 
     viewerArea.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || e.target.closest('.viewer-toolbar') || e.target.closest('.nav-btn')) return;
         isDragging = true;
         startX = e.clientX - translateX;
         startY = e.clientY - translateY;

@@ -1,120 +1,142 @@
 <!-- intro.html -->
-<div id="intro-modal-overlay">
+<div id="intro-modal-overlay" onclick="if(event.target===this) this.style.display='none'">
     <div id="intro-modal-box">
         <div id="intro-modal-header">
-            <h1 style="margin: 0; font-size: 22px; color: #2c3e50;">Basler Liegenschaften 1400-1700 Interaktiv</h1>
-            <button class="intro-close-btn" onclick="document.getElementById('intro-modal-overlay').style.display='none'">&times;</button>
+            <div>
+                <span class="intro-eyebrow">Ökonomien des Raums &middot; Methodik &amp; Dokumentation</span>
+                <h1>Basler Liegenschaften 1400–1700 Interaktiv</h1>
+            </div>
+            <button class="intro-close-btn" type="button" aria-label="Schliessen" onclick="document.getElementById('intro-modal-overlay').style.display='none'">&times;</button>
         </div>
-        <div id="intro-modal-content">
-            <img 
-                src="images/Merian_Basel_1642.jpg" 
-                alt="Eine frühneuzeitliche Darstellung aus der Vogelperspektive von Basel durch Matthäus Merian." 
-                title="Stadtplan, Kupferstich von Matthäus Merian, 1617, Perspektive von Nordosten." 
-                style="max-width: 50%; border-radius: 6px; margin: 15px 0; box-shadow: 0 2px 8px rgba(0,0,0,0.1);"
-            >
 
-            <h2 class="intro-section-title">Einleitung</h2>
-            <p>
-                Auf dieser Webseite bietet eine interaktive Karte einen Überblick über die Geschichte von Liegenschaften und Häusern in der Basler Altstadt zwischen den Jahren 1400 und 1700.
-                Mit einem Klick auf eine Liegenschaft werden verschiedene Informationen, darunter Besitzer:innen, Grundherr:innen und Verkaufspreise über einen zeitlichen Verlauf dargestellt.
-                Bitte beachten Sie, dass sich die Webseite derzeit noch im Aufbau befindet und auf die Darstellung von Besitzer:innen beschränkt.
-            </p>
+        <div id="intro-modal-body">
+            <nav id="intro-toc" aria-label="Inhaltsverzeichnis">
+                <div class="toc-heading">Inhalt</div>
+                <a href="#intro-einleitung">Einleitung</a>
+                <a href="#intro-datengrundlage">Datengrundlage</a>
+                <a href="#intro-besitzer">Besitzer:innen</a>
+                <a href="#intro-karte">Kartendarstellung</a>
+                <a href="#intro-literatur">Literatur</a>
+                <a href="#intro-zitierweise">Zitierweise</a>
+            </nav>
 
-            <h2 class="intro-section-title">Datengrundlage</h2>
-            <h3>Allgemeines</h3>
-            <p>
-                Die dargestellten Informationen basieren auf <a href="https://dls.staatsarchiv.bs.ch/records/1016781" target="_blank" rel="noopener noreferrer">dem Historischen Grundbuch Band 1</a>. 
-                Beim Historischen Grundbuch handelt es sich um eine Sammlung von Registerkarten, die während dem späten 19. Jahrhundert angelegt und später erweitert wurde.
-                Jede Registerkarte ist dabei einer Liegenschaft im vormodernen Basel zugeordnet und stellt einen Auszug oder eine Zusammenfassung eines Originaldokuments dar.
-                Ein grosser Teil der Karten beschreibt Zinszahlungen an religiöse und, insbesondere später, städtische Institutionen. 
-                Daneben bietet die Sammlung mit Kaufurkunden betreffend Gebäuden oder Renten, sowie Dokumenten betreffend Rechtsstreitigkeiten 
-                und vielen selteneren Dokumententypen wie Testamenten eine reichhaltige Grundlage zur Forschung am vormodernen Basler Liegenschaftsmarkt und seinen Akteuren.
-            </p>
-            <p>
-                Im Rahmen des Projekts <a href="https://dls.staatsarchiv.bs.ch/records/1016781" target="_blank" rel="noopener noreferrer">Ökonomien des Raums</a> in Zusammenarbeit des Departements Geschichte der Universität Basel und dem Digital Humanities Center der Universität Bern
-                wurden die Registerkarten des Archivs automatisiert eingelesen. Mithilfe von künstlicher Intelligenz wurden Informationen bezüglich der genannten Personen, Institutionen und Gebäude
-                in maschinenlesbarer Form extrahiert. 
-                Die Daten sind XML-kodiert unter <a href="https://github.com/DHBern/economies-of-space-automatically-annotated-data" target="_blank" rel="noopener noreferrer">diesem Link</a> frei zu Forschungszwecken verfügbar.
-                Bitte beachten Sie, dass die Daten Fehler enthalten. 
-                Schon während der Entstehung des Historischen Grundbuchs wurden Jahreszahlen und Namen falsch abgeschrieben.
-                Die Software zum automatischen Lesen der Dokumente erzeugt weitere Fehler, und die KI-Systeme, die den Inhalt in analysierbarer Form extrahieren wiederum weitere.
-                Generell kann angenommen werden, dass das, was oft vorkommt, meist mit grösserer Zuverlässigkeit erkannt und zugeordnet werden konnte.
-                So können wir z.B. insbesondere Kaufurkunden sehr zuverlässig analysieren.
-                Auch die Auflistungen von Zinszahlungen sind dank ihrer Häufigkeit und Einfachheit meist sehr zuverlässig.
-            </p>
-            <p>
-                Für die Darstellung der Daten auf dieser Webseite musste ein Kompromiss gefunden werden zwischen einer Darstellung aller Datenpunkte,
-                welche Nutzer:innen überwältigen würde, und einer Darstellung der wichtigsten und zuverlässigen Informationen.
-                Im Folgenden Abschnitt finden Sie weitere Informationen zu den einzelnen Ansichten in dieser Hinsicht.
-            </p>
+            <div id="intro-modal-content">
+                <figure class="intro-figure">
+                    <img
+                        src="images/Merian_Basel_1642.jpg"
+                        alt="Eine frühneuzeitliche Darstellung aus der Vogelperspektive von Basel durch Matthäus Merian."
+                        title="Stadtplan, Kupferstich von Matthäus Merian, 1617, Perspektive von Nordosten."
+                    >
+                    <figcaption>
+                        Matthäus Merian: Stadtplan von Basel aus der Vogelperspektive (Kupferstich, 1617/1642, Ansicht von Nordosten).
+                    </figcaption>
+                </figure>
 
-            <h3>Besitzer:innen (Ownership)</h3>
-            <p>
-                Das stärkste Signal zur Identifikation der Besitzer der Liegenschaften stellen die Kaufdokumente dar.
-                Unsere KI-Systeme wiesen bei der Erkennung von Verkäufer:innen und Käufer:innen auch eine hohe Zuverlässigkeit auf.
-                Aber viele weitere Dokumenttypen konnten ebenfalls zur Unterstützung beigezogen werden:
-                Ist eine Liegenschaft Ziel einer Frönung, sind oft ein oder mehrere Besitzer:innen genannt. 
-                Wenn eine Rente verkauft wird, muss eine Liegenschaft als Sicherheit versprochen werden, und wir können diese mit den Rentenverkäufer:innen verbinden.
-                Die Auflistung von Zinszahlungen sind besonders ergiebig, da sie oft mehrere Zahler:innen über einen längeren Zeitraum nennen.
-            </p>
-            <p>
-                Während der Aufarbeitung der Daten zur Visualisierung wurden mehrere Schritte unternommen, damit Fehler in der Datengrundlage keine katastrophalen Probleme verursachen.
-                Datenpunkte wurden je nach ihrem Ursprung als "gesichert" und "unsicher" unterschieden.
-                Ein unsicherer Datenpunkt wird nur dann wie ein gesicherter verwendet, solange er nicht im Konflikt mit einem gesicherten Datenpunkt eines anderen Akteurs steht.
-                Bei Rentenverkäufen zum Beispiel treffen wir manchmal lange Listen an Verkäufern an. Diese geben als Sicherheit dann oft mehrere Liegenschaften, die ihnen gehören, an.
-                Da es fast unmöglich ist, nachzuweisen, welchen Verkäufern welche der Liegenschaften gehören, markieren wir in einem solchen Fall die Datenpunkte als unsicher.
-            </p>
-            <p>
-                In der Zeitstrahl-Visualisierung können mehrere Personen zugleich als Besitzer:innen parallel auftreten.
-                Diese Entscheidung wurde bewusst getroffen, damit Nutzer:innen volle Transparenz geniessen. 
-                Für Jahreszahlen, in denen keine Besitzer:innen festgestellt wurden, wurde anhand der nächstliegenden Datenpunkte
-                ein:e Besitzer:in zugewiesen. Im Zeitstrahl ist dies durch den Fade-out-Effekt dargestellt.
-                Hierbei wurde darauf geachtet, dass gewisse Datenpunkte sich nur in eine Richtung erstrecken können,
-                z.B. kann ein Kauf-Datenpunkt sich nicht auf die Jahre davor erstrecken, und auch Todesdaten werden einbezogen.
-            </p>
+                <h2 id="intro-einleitung" class="intro-section-title">Einleitung</h2>
+                <p>
+                    Auf dieser Webseite bietet eine interaktive Karte einen Überblick über die Geschichte von Liegenschaften und Häusern in der Basler Altstadt zwischen den Jahren 1400 und 1700.
+                    Mit einem Klick auf eine Liegenschaft werden verschiedene Informationen, darunter Besitzer:innen, Grundherr:innen und Verkaufspreise über einen zeitlichen Verlauf dargestellt.
+                    Bitte beachten Sie, dass sich die Webseite derzeit noch im Aufbau befindet und auf die Darstellung von Besitzer:innen beschränkt.
+                </p>
 
-            <h3>Kartendarstellung</h2>
-            <p>
-                Die im Hintergrund abgebildete Karte ist der Löffelsche Stadtplan von 1862.
-                Die Koordinaten, die mit den Dossiers im Datensatz verlinkt sind, basieren auf einem Adressverzeichnis und dem Stadtplan von 1862.
-                Uns wurden vom Grundbuch- und Vermessungsamt Basel-Stadt ausserdem Geometrien für einzelne Häuser basierend auf <a href="https://www.bs.ch/bvd/grundbuch-und-vermessungsamt/vermessung/historische-plaene" target="_blank" rel="noopener noreferrer">dem Übersichtsplan 1615</a> bereitgestellt.
-                Diese entsprechen in einigen Fällen nicht den Liegenschaftsgrenzen auf dem Plan von 1862, deshalb sind auf der Kartenansicht einige Abweichungen zu sehen.
-                Unsere Kartendarstellung verwendet dennoch die Karte von 1862 zur Darstellung, da sie Beschriftungen der Strassen und Hausnummern darstellt,
-                und damit eine bessere Einordnung gerade für moderne Nutzer:innen aus der Region ermöglicht.
-                Auf der Karte oben links kann als Layer auch die Karte von 1615 eingeblendet werden.
-                Bitte beachten Sie, dass die Koordinaten nachträglich auf die Polygone von 1615 gemappt wurden, dabei Fehler passier können, und nicht alle Polygone von 1615 derzeit vorhanden sind.
-                Wo mehrere unserer Koordinaten auf dasselbe Polygon trafen, wurde das Polygon in mehrere zerteilt um die verschiedenen Liegenschaften darzustellen.
-                Wo unsere Koordinaten auf kein existierendes Polygon trafen, wurde stattdessen ein Punkt gesetzt.
-                Besonderer Dank an Andreas Kettner vom Grundbuch- und Vermessungsamt Basel-Stadt für die Bereitstellung der Polygone für die Hausdarstellung.
-            </p>
+                <h2 id="intro-datengrundlage" class="intro-section-title">Datengrundlage</h2>
+                <h3>Allgemeines</h3>
+                <p>
+                    Die dargestellten Informationen basieren auf <a href="https://dls.staatsarchiv.bs.ch/records/1016781" target="_blank" rel="noopener noreferrer">dem Historischen Grundbuch Band 1</a>.
+                    Beim Historischen Grundbuch handelt es sich um eine Sammlung von Registerkarten, die während dem späten 19. Jahrhundert angelegt und später erweitert wurde.
+                    Jede Registerkarte ist dabei einer Liegenschaft im vormodernen Basel zugeordnet und stellt einen Auszug oder eine Zusammenfassung eines Originaldokuments dar.
+                    Ein grosser Teil der Karten beschreibt Zinszahlungen an religiöse und, insbesondere später, städtische Institutionen.
+                    Daneben bietet die Sammlung mit Kaufurkunden betreffend Gebäuden oder Renten, sowie Dokumenten betreffend Rechtsstreitigkeiten
+                    und vielen selteneren Dokumententypen wie Testamenten eine reichhaltige Grundlage zur Forschung am vormodernen Basler Liegenschaftsmarkt und seinen Akteuren.
+                </p>
+                <p>
+                    Im Rahmen des Projekts <a href="https://dls.staatsarchiv.bs.ch/records/1016781" target="_blank" rel="noopener noreferrer">Ökonomien des Raums</a> in Zusammenarbeit des Departements Geschichte der Universität Basel und dem Digital Humanities Center der Universität Bern
+                    wurden die Registerkarten des Archivs automatisiert eingelesen. Mithilfe von künstlicher Intelligenz wurden Informationen bezüglich der genannten Personen, Institutionen und Gebäude
+                    in maschinenlesbarer Form extrahiert.
+                    Die Daten sind XML-kodiert unter <a href="https://github.com/DHBern/economies-of-space-automatically-annotated-data" target="_blank" rel="noopener noreferrer">diesem Link</a> frei zu Forschungszwecken verfügbar.
+                </p>
 
-            <h2 class="intro-section-title">Weiterführende Literatur</h2>
-            
-            <h3>Über das Historische Grundbuch</h3>
-            <ul class="bibliography-list">
-                <li>Staehelin, A. (1990). Das historische Grundbuch der Stadt Basel: seine Entstehung und Entwicklung. <em>Jahresbericht des Staatsarchivs Basel-Stadt, 1990</em> (pp. 20–28).</li>
-            </ul>
-            
-            <h3>Zur Aufbereitung der Daten</h3>
-            <ul class="bibliography-list">
+                <div class="archival-callout">
+                    <strong>Hinweis zu Datenqualität &amp; Unsicherheit:</strong>
+                    Bitte beachten Sie, dass die Daten Fehler enthalten.
+                    Schon während der Entstehung des Historischen Grundbuchs wurden Jahreszahlen und Namen falsch abgeschrieben.
+                    Die Software zum automatischen Lesen der Dokumente erzeugt weitere Fehler, und die KI-Systeme, die den Inhalt in analysierbarer Form extrahieren wiederum weitere.
+                    Generell kann angenommen werden, dass das, was oft vorkommt, meist mit grösserer Zuverlässigkeit erkannt und zugeordnet werden konnte.
+                    So können wir z.B. insbesondere Kaufurkunden sehr zuverlässig analysieren.
+                    Auch die Auflistungen von Zinszahlungen sind dank ihrer Häufigkeit und Einfachheit meist sehr zuverlässig.
+                </div>
 
-                <li>Hitz, B., & Aeby, J. (2025). Bleibt die Kirche in der Stadt? <em>ArcGIS StoryMaps</em>. <a href="https://storymaps.arcgis.com/stories/34ef391bd4fa419cb82d488906608154" target="_blank" rel="noopener noreferrer">https://storymaps.arcgis.com/stories/34ef391bd4fa419cb82d488906608154</a></li>
+                <p>
+                    Für die Darstellung der Daten auf dieser Webseite musste ein Kompromiss gefunden werden zwischen einer Darstellung aller Datenpunkte,
+                    welche Nutzer:innen überwältigen würde, und einer Darstellung der wichtigsten und zuverlässigen Informationen.
+                    Im folgenden Abschnitt finden Sie weitere Informationen zu den einzelnen Ansichten in dieser Hinsicht.
+                </p>
 
-                <li>Hitz, B., & Hodel, T. (2025). Zeit und Raum: Visualisierung und Analyse von Geodaten über Transaktionen mit Basler Liegenschaften in der Vormoderne. <em>Das Mittelalter</em>, 30(1). <a href="https://doi.org/10.17885/heiup.mial.2025.1.25126" target="_blank" rel="noopener noreferrer">https://doi.org/10.17885/heiup.mial.2025.1.25126</a></li>
-                
-                <li>Hitz, B., Prada Ziegler, I., & Vonwiller, A. (2024). From record cards to the dynamics of real estate transactions: Working with automatically extracted information from Basel’s historical land register, 1400–1700. [Conference presentation abstract]. <em>DigiHistCH24</em>, Basel, Switzerland. <a href="https://doi.org/10.5281/zenodo.13907882" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.13907882</a> </li>
+                <h3 id="intro-besitzer">Besitzer:innen (Ownership)</h3>
+                <p>
+                    Das stärkste Signal zur Identifikation der Besitzer der Liegenschaften stellen die Kaufdokumente dar.
+                    Unsere KI-Systeme wiesen bei der Erkennung von Verkäufer:innen und Käufer:innen auch eine hohe Zuverlässigkeit auf.
+                    Aber viele weitere Dokumenttypen konnten ebenfalls zur Unterstützung beigezogen werden:
+                    Ist eine Liegenschaft Ziel einer Frönung, sind oft ein oder mehrere Besitzer:innen genannt.
+                    Wenn eine Rente verkauft wird, muss eine Liegenschaft als Sicherheit versprochen werden, und wir können diese mit den Rentenverkäufer:innen verbinden.
+                    Die Auflistung von Zinszahlungen sind besonders ergiebig, da sie oft mehrere Zahler:innen über einen längeren Zeitraum nennen.
+                </p>
+                <p>
+                    Während der Aufarbeitung der Daten zur Visualisierung wurden mehrere Schritte unternommen, damit Fehler in der Datengrundlage keine katastrophalen Probleme verursachen.
+                    Datenpunkte wurden je nach ihrem Ursprung als «gesichert» und «unsicher» unterschieden.
+                    Ein unsicherer Datenpunkt wird nur dann wie ein gesicherter verwendet, solange er nicht im Konflikt mit einem gesicherten Datenpunkt eines anderen Akteurs steht.
+                    Bei Rentenverkäufen zum Beispiel treffen wir manchmal lange Listen an Verkäufern an. Diese geben als Sicherheit dann oft mehrere Liegenschaften, die ihnen gehören, an.
+                    Da es fast unmöglich ist, nachzuweisen, welchen Verkäufern welche der Liegenschaften gehören, markieren wir in einem solchen Fall die Datenpunkte als unsicher.
+                </p>
+                <p>
+                    In der Zeitstrahl-Visualisierung können mehrere Personen zugleich als Besitzer:innen parallel auftreten.
+                    Diese Entscheidung wurde bewusst getroffen, damit Nutzer:innen volle Transparenz geniessen.
+                    Für Jahreszahlen, in denen keine Besitzer:innen festgestellt wurden, wurde anhand der nächstliegenden Datenpunkte
+                    ein:e Besitzer:in zugewiesen. Im Zeitstrahl ist dies durch den Fade-out-Effekt dargestellt.
+                    Hierbei wurde darauf geachtet, dass gewisse Datenpunkte sich nur in eine Richtung erstrecken können,
+                    z.B. kann ein Kauf-Datenpunkt sich nicht auf die Jahre davor erstrecken, und auch Todesdaten werden einbezogen.
+                </p>
 
-                <li>Hodel, T., Burkart, L., Hitz, B., Aeby, J., Prada Ziegler, I., & Vonwiller, A. (2024). Ökonomien des Raums: Ein historisches Findmittel digital denken. [Conference presentation abstract]. <em>Digital Humanities im deutschsprachigen Raum 2024</em>, Passau, Germany. <a href="https://doi.org/10.5281/zenodo.10698311" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.10698311</a></li>
-                
-                <li>Prada Ziegler, I. (2024a). Exploration of event extraction techniques in late medieval and early modern administrative records. In <em>Proceedings of the computational humanities research conference 2024</em>, Aarhus, Denmark. paper 79. <a href="https://ceur-ws.org/Vol-3834/paper79.pdf" target="_blank" rel="noopener noreferrer">https://ceur-ws.org/Vol-3834/paper79.pdf</a></li>
-                
-                <li>Prada Ziegler, I. (2024b). What’s in an entity? Exploring nested named entity recognition in the historical land register of Basel (1400–1700). [Conference presentation]. <em>Digital Humanities Benelux 2024</em>, Leuven, Belgium. <a href="https://doi.org/10.5281/zenodo.11500543" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.11500543</a></li>
-            </ul>
+                <h3 id="intro-karte">Kartendarstellung</h3>
+                <p>
+                    Die im Hintergrund abgebildete Karte ist der Löffelsche Stadtplan von 1862.
+                    Die Koordinaten, die mit den Dossiers im Datensatz verlinkt sind, basieren auf einem Adressverzeichnis und dem Stadtplan von 1862.
+                    Uns wurden vom Grundbuch- und Vermessungsamt Basel-Stadt ausserdem Geometrien für einzelne Häuser basierend auf <a href="https://www.bs.ch/bvd/grundbuch-und-vermessungsamt/vermessung/historische-plaene" target="_blank" rel="noopener noreferrer">dem Übersichtsplan 1615</a> bereitgestellt.
+                    Diese entsprechen in einigen Fällen nicht den Liegenschaftsgrenzen auf dem Plan von 1862, deshalb sind auf der Kartenansicht einige Abweichungen zu sehen.
+                    Unsere Kartendarstellung verwendet dennoch die Karte von 1862 zur Darstellung, da sie Beschriftungen der Strassen und Hausnummern darstellt,
+                    und damit eine bessere Einordnung gerade für moderne Nutzer:innen aus der Region ermöglicht.
+                    Auf der Karte oben links kann als Layer auch die Karte von 1615 eingeblendet werden.
+                    Bitte beachten Sie, dass die Koordinaten nachträglich auf die Polygone von 1615 gemappt wurden, dabei Fehler passieren können, und nicht alle Polygone von 1615 derzeit vorhanden sind.
+                    Wo mehrere unserer Koordinaten auf dasselbe Polygon trafen, wurde das Polygon in mehrere zerteilt um die verschiedenen Liegenschaften darzustellen.
+                    Wo unsere Koordinaten auf kein existierendes Polygon trafen, wurde stattdessen ein Punkt gesetzt.
+                    Besonderer Dank an Andreas Kettner vom Grundbuch- und Vermessungsamt Basel-Stadt für die Bereitstellung der Polygone für die Hausdarstellung.
+                </p>
 
-            <h2 class="intro-section-title">Zitierweise</h2>
-            <p>Wenn Sie diese Webseite zitieren wollen, bitte verwenden Sie folgenden bibliographischen Eintrag:</p>
-            <div style="background: #f1f3f5; padding: 15px; border-radius: 6px; border-left: 4px solid #0076ff; font-family: monospace; font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
-                Prada Ziegler, I. (2026). <em>Basler Liegenschaften 1400-1700 Interaktiv</em>. Universität Basel / Universität Bern. <a href="https://dhbern.github.io/basler-liegenschaften-interaktiv" target="_blank" rel="noopener noreferrer">https://dhbern.github.io/basler-liegenschaften-interaktiv</a>
+                <h2 id="intro-literatur" class="intro-section-title">Weiterführende Literatur</h2>
+
+                <h3>Über das Historische Grundbuch</h3>
+                <ul class="bibliography-list">
+                    <li>Staehelin, A. (1990). Das historische Grundbuch der Stadt Basel: seine Entstehung und Entwicklung. <em>Jahresbericht des Staatsarchivs Basel-Stadt, 1990</em> (pp. 20–28).</li>
+                </ul>
+
+                <h3>Zur Aufbereitung der Daten</h3>
+                <ul class="bibliography-list">
+                    <li>Hitz, B., &amp; Aeby, J. (2025). Bleibt die Kirche in der Stadt? <em>ArcGIS StoryMaps</em>. <a href="https://storymaps.arcgis.com/stories/34ef391bd4fa419cb82d488906608154" target="_blank" rel="noopener noreferrer">https://storymaps.arcgis.com/stories/34ef391bd4fa419cb82d488906608154</a></li>
+                    <li>Hitz, B., &amp; Hodel, T. (2025). Zeit und Raum: Visualisierung und Analyse von Geodaten über Transaktionen mit Basler Liegenschaften in der Vormoderne. <em>Das Mittelalter</em>, 30(1). <a href="https://doi.org/10.17885/heiup.mial.2025.1.25126" target="_blank" rel="noopener noreferrer">https://doi.org/10.17885/heiup.mial.2025.1.25126</a></li>
+                    <li>Hitz, B., Prada Ziegler, I., &amp; Vonwiller, A. (2024). From record cards to the dynamics of real estate transactions: Working with automatically extracted information from Basel’s historical land register, 1400–1700. [Conference presentation abstract]. <em>DigiHistCH24</em>, Basel, Switzerland. <a href="https://doi.org/10.5281/zenodo.13907882" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.13907882</a></li>
+                    <li>Hodel, T., Burkart, L., Hitz, B., Aeby, J., Prada Ziegler, I., &amp; Vonwiller, A. (2024). Ökonomien des Raums: Ein historisches Findmittel digital denken. [Conference presentation abstract]. <em>Digital Humanities im deutschsprachigen Raum 2024</em>, Passau, Germany. <a href="https://doi.org/10.5281/zenodo.10698311" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.10698311</a></li>
+                    <li>Prada Ziegler, I. (2024a). Exploration of event extraction techniques in late medieval and early modern administrative records. In <em>Proceedings of the computational humanities research conference 2024</em>, Aarhus, Denmark. paper 79. <a href="https://ceur-ws.org/Vol-3834/paper79.pdf" target="_blank" rel="noopener noreferrer">https://ceur-ws.org/Vol-3834/paper79.pdf</a></li>
+                    <li>Prada Ziegler, I. (2024b). What’s in an entity? Exploring nested named entity recognition in the historical land register of Basel (1400–1700). [Conference presentation]. <em>Digital Humanities Benelux 2024</em>, Leuven, Belgium. <a href="https://doi.org/10.5281/zenodo.11500543" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.11500543</a></li>
+                </ul>
+
+                <h2 id="intro-zitierweise" class="intro-section-title">Zitierweise</h2>
+                <p>Wenn Sie diese Webseite zitieren wollen, verwenden Sie bitte folgenden bibliographischen Eintrag:</p>
+                <div class="citation-card">
+                    <div id="citation-text">
+                        Prada Ziegler, I. (2026). <em>Basler Liegenschaften 1400-1700 Interaktiv</em>. Universität Basel / Universität Bern. <a href="https://dhbern.github.io/basler-liegenschaften-interaktiv" target="_blank" rel="noopener noreferrer">https://dhbern.github.io/basler-liegenschaften-interaktiv</a>
+                    </div>
+                    <button id="copy-citation-btn" type="button" onclick="window.copyCitation(this)">Kopieren</button>
+                </div>
             </div>
         </div>
     </div>
@@ -122,13 +144,29 @@
 
 <div id="welcome-prompt-overlay">
     <div id="welcome-prompt-box">
-        <h3 style="margin-top: 0; color: #2c3e50;">Willkommen bei Basler Liegenschaften 1400-1700 Interaktiv!</h3>
-        <p style="color: #444; line-height: 1.5; margin-bottom: 25px;">
-            Möchten Sie zuerst eine kurze Einleitung lesen und mehr über die Datengrundlage erfahren?
-        </p>
-        <div style="display: flex; gap: 15px; justify-content: center;">
-            <button id="btn-no-intro" class="prompt-btn no-btn">Nein, danke</button>
-            <button id="btn-yes-intro" class="prompt-btn yes-btn">Ja, gerne</button>
+        <figure class="welcome-plate">
+            <img
+                src="images/Merian_Basel_1642.jpg"
+                alt="Historischer Stadtplan von Basel von Matthäus Merian (1617/1642)"
+            >
+            <figcaption>Matthäus Merian, Stadtplan von Basel, Kupferstich (1617/1642)</figcaption>
+        </figure>
+        <div class="welcome-body">
+            <span class="intro-eyebrow">Ökonomien des Raums &middot; Basel 1400–1700</span>
+            <h2>Basler Liegenschaften 1400–1700 Interaktiv</h2>
+            <p>
+                Erkunden Sie Besitzverhältnisse, Berufe, Zünfte und Verkaufspreise der Basler Altstadt anhand des Historischen Grundbuchs Band 1.
+            </p>
+            <p class="welcome-question">
+                Möchten Sie zuerst eine kurze Einleitung lesen und mehr über die Datengrundlage erfahren?
+            </p>
+            <div class="welcome-credits">
+                Departement Geschichte, Universität Basel &middot; Digital Humanities Center, Universität Bern
+            </div>
+            <div class="welcome-actions">
+                <button id="btn-no-intro" type="button" class="prompt-btn yes-btn">Direkt zur Karte</button>
+                <button id="btn-yes-intro" type="button" class="prompt-btn no-btn">Einleitung &amp; Methodik lesen</button>
+            </div>
         </div>
     </div>
 </div>
