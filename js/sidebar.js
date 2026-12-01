@@ -1,7 +1,7 @@
 // js/sidebar.js
 import { state } from './state.js';
-import { getMarkerColor, updateMap } from './map.js';
-import { renderSourceFootnotes, buildDrilledProfileHtml } from './profile.js';
+import { getMarkerColor, updateMap, clearMatchHighlights } from './map.js';
+import { renderSourceFootnotes, buildDrilledProfileHtml, renderPotentialMatchesHtml } from './profile.js';
 
 let lastPropertyId = null;
 
@@ -69,6 +69,9 @@ export function expandSidebar() {
 }
 
 export function closeSidebar() {
+    clearMatchHighlights();
+    state.potentialMatchesExpanded = false;
+    state.potentialMatchesHelpOpen = false;
     const sidebar = document.getElementById('sidebar');
     const reopenTab = document.getElementById('sidebar-reopen-tab');
     if (sidebar) {
@@ -122,6 +125,9 @@ export function renderSidebar(forceOpen = true) {
     if (!state.currentProperty) return;
 
     if (lastPropertyId !== state.currentProperty.id) {
+        clearMatchHighlights();
+        state.potentialMatchesExpanded = false;
+        state.potentialMatchesHelpOpen = false;
         state.selectedPerson = null;
         state.profileStack = [];
         lastPropertyId = state.currentProperty.id;
@@ -183,6 +189,9 @@ export function syncTimelineSectionUI() {
 }
 
 export function selectOwnerInSidebar(personId) {
+    clearMatchHighlights();
+    state.potentialMatchesExpanded = false;
+    state.potentialMatchesHelpOpen = false;
     state.selectedPerson = personId;
     state.profileStack = [];
     openSidebar();
@@ -321,9 +330,10 @@ export function renderSidebarContent() {
     }
 
     html += `<div class="marginalia-note">
-                Please note person information has only been identified on property and neighbor-level.
+                Confirmed links are identified on property and neighbor level. Potential city-wide matches are algorithmic suggestions based on name, active years, and occupation.
              </div>`;
     html += `</div>`;
+    html += renderPotentialMatchesHtml(state.selectedPerson);
 
     // Extract & Filter Documents
     const uniqueDocIds = new Set();

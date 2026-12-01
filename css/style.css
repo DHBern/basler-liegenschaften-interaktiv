@@ -1219,6 +1219,278 @@ body {
     line-height: 1.35;
 }
 
+/* Potential Mentions in Other Dossiers (City-wide Suggestions) */
+.potential-matches-box {
+    background: var(--bg-paper);
+    border: 1px solid var(--border-hairline);
+    border-left: 3px solid var(--accent-verdigris);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    margin-bottom: 18px;
+}
+
+.pm-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+}
+
+.pm-summary-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    min-width: 0;
+}
+
+.pm-summary-title::before {
+    content: '\25B6';
+    font-size: 9px;
+    color: var(--ink-muted);
+    transition: transform 0.15s ease;
+    flex-shrink: 0;
+}
+
+.potential-matches-box.is-open .pm-summary-title::before {
+    transform: rotate(90deg);
+}
+
+.pm-help-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.pm-help-btn:hover,
+.pm-help-btn.active {
+    background: var(--accent-slate);
+    border-color: var(--accent-slate);
+    color: #FDFBF7;
+}
+
+.pm-help-box {
+    margin-top: 9px;
+    padding: 9px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-left: 3px solid var(--accent-slate);
+    border-radius: var(--radius-sm);
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+}
+
+.pm-help-box strong {
+    color: var(--ink-primary);
+}
+
+.pm-help-tiers {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink-secondary);
+}
+
+.pm-summary-sub {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+}
+
+.pm-body {
+    margin-top: 10px;
+}
+
+.pm-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.pm-homonym-note {
+    font-size: 11px;
+    color: var(--ink-secondary);
+    font-style: italic;
+}
+
+.pm-map-btn {
+    padding: 3px 9px;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent-slate);
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.pm-map-btn:hover {
+    background: var(--accent-slate-soft);
+    border-color: var(--accent-slate);
+}
+
+.pm-map-btn.active {
+    background: var(--accent-slate);
+    color: #FDFBF7;
+    border-color: var(--accent-slate);
+}
+
+.pm-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pm-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 9px 10px;
+    transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.pm-item:hover {
+    border-color: var(--accent-verdigris);
+    box-shadow: var(--shadow-sm);
+}
+
+.pm-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3px;
+}
+
+.pm-name {
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pm-badge {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+}
+
+.pm-badge-likely {
+    color: #254B3E;
+    background: rgba(59, 110, 92, 0.14);
+    border: 1px solid rgba(59, 110, 92, 0.35);
+}
+
+.pm-badge-possible {
+    color: #785513;
+    background: rgba(198, 146, 43, 0.14);
+    border: 1px solid rgba(198, 146, 43, 0.38);
+}
+
+.pm-meta {
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    margin-bottom: 4px;
+    line-height: 1.35;
+}
+
+.pm-years {
+    font-family: var(--font-mono);
+    color: var(--ink-primary);
+}
+
+.pm-occ {
+    font-style: italic;
+}
+
+.pm-prop-row {
+    margin-bottom: 5px;
+}
+
+.pm-prop-link {
+    font-size: 11.5px;
+    color: var(--accent-sandstone);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.pm-prop-link:hover {
+    text-decoration: underline;
+}
+
+.pm-prop-extra {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-muted);
+}
+
+.pm-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pm-tag {
+    font-size: 10px;
+    color: var(--ink-secondary);
+    background: var(--bg-inset);
+    border: 1px solid var(--border-hairline);
+    border-radius: 3px;
+    padding: 1px 5px;
+    line-height: 1.3;
+}
+
+.pm-tag-warn {
+    color: var(--accent-sandstone);
+    background: var(--accent-sandstone-soft);
+    border-color: rgba(158, 42, 43, 0.25);
+}
+
+.pm-map-tooltip {
+    background: var(--bg-card);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-strong);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    box-shadow: var(--shadow-sm);
+    padding: 2px 6px;
+}
+
 /* Institution Card */
 .inst-badge {
     display: inline-block;

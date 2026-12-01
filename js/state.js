@@ -31,5 +31,7 @@ export const state = {
     potentialMatchHomonyms: {},
     potentialMatchesLoaded: false,
     actorProperties: {},
-    showingAllMatchesOnMap: false
+    showingAllMatchesOnMap: false,
+    potentialMatchesExpanded: false,
+    potentialMatchesHelpOpen: false
 };

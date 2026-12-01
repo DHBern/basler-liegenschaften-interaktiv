@@ -86,8 +86,23 @@ window.toggleShowAllMatchesOnMap = function (actorId) {
         (state.actorProperties[targetId] || []).forEach(p => propIds.add(p.id));
     });
     if (propIds.size === 0) return;
+    state.potentialMatchesExpanded = true;
     state.showingAllMatchesOnMap = true;
     highlightMatchProperties(Array.from(propIds), 'all', 2);
+    renderSidebarContent();
+};
+
+window.togglePotentialMatchesPanel = function () {
+    state.potentialMatchesExpanded = !state.potentialMatchesExpanded;
+    renderSidebarContent();
+};
+
+window.togglePotentialMatchesHelp = function (event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    state.potentialMatchesHelpOpen = !state.potentialMatchesHelpOpen;
     renderSidebarContent();
 };
 
