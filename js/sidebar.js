@@ -2,6 +2,7 @@
 import { state } from './state.js';
 import { getMarkerColor, updateMap, clearMatchHighlights } from './map.js';
 import { renderSourceFootnotes, buildDrilledProfileHtml, renderPotentialMatchesHtml } from './profile.js';
+import { renderHlsFootnote } from './hlsLinks.js';
 
 let lastPropertyId = null;
 
@@ -240,19 +241,46 @@ function renderBreadcrumb() {
     crumbEl.style.display = 'flex';
 }
 
+function renderOverlapSwitcherHtml() {
+    if (!state.currentProperty) return '';
+    const group = state.activeConflictByPropertyId?.[state.currentProperty.id];
+    if (!group || group.length <= 1) return '';
+
+    const rangeLabel = state.startYear === state.endYear
+        ? `${state.startYear}`
+        : `${state.startYear}–${state.endYear}`;
+
+    const chips = group.map(prop => {
+        const isCurrent = prop.id === state.currentProperty.id;
+        const label = prop.adrs || prop.id;
+        const span = getPropertyTimeSpan(prop) || prop.id;
+        return `<button type="button" class="overlap-chip${isCurrent ? ' active' : ''}" onclick="window.switchConflictDossier('${prop.id}')">
+                    <span>${label}</span>
+                    <span class="overlap-chip-span">${span}</span>
+                </button>`;
+    }).join('');
+
+    return `<div class="sidebar-overlap-bar">
+                <div class="overlap-bar-title">Split / Merged Dossiers in ${rangeLabel}</div>
+                <div class="overlap-chips">${chips}</div>
+            </div>`;
+}
+
 export function renderSidebarContent() {
     const contentDiv = document.getElementById('sidebar-content');
     renderBreadcrumb();
 
+    const overlapBanner = renderOverlapSwitcherHtml();
+
     // If user drilled down into a related person via breadcrumb stack
     if (state.profileStack.length > 0) {
         const activeProfileId = state.profileStack[state.profileStack.length - 1];
-        contentDiv.innerHTML = buildDrilledProfileHtml(activeProfileId);
+        contentDiv.innerHTML = overlapBanner + buildDrilledProfileHtml(activeProfileId);
         return;
     }
 
     if (!state.selectedPerson) {
-        let ecoHtml = `<div class="sidebar-hint-box">
+        let ecoHtml = `${overlapBanner}<div class="sidebar-hint-box">
             Select an owner on the timeline below to inspect their profile, kinship links, and source documents.
         </div>`;
 
@@ -297,8 +325,8 @@ export function renderSidebarContent() {
     const actor = state.personsData[state.selectedPerson];
     const name = actor ? actor.n : `Unknown Actor (${state.selectedPerson})`;
 
-    let html = `<div class="actor-card">
-                    <h3 class="actor-card-name">${name}</h3>`;
+    let html = `${overlapBanner}<div class="actor-card">
+                    <h3 class="actor-card-name">${name}${renderHlsFootnote(state.selectedPerson)}</h3>`;
 
     if (actor) {
         if (actor.variants && actor.variants.length > 0) {
@@ -326,6 +354,33 @@ export function renderSidebarContent() {
                 });
             }
             html += relLinks.join(', ') + `</div>`;
+        }
+
+        const ownedProps = state.actorProperties[state.selectedPerson] || [];
+        if (ownedProps.length > 1) {
+            const esc = str => String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+            const escAttr = str => String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            html += `<div class="profile-section"><span class="profile-label">Properties Owned (${ownedProps.length})</span><ul class="profile-list">`;
+            ownedProps.forEach(prop => {
+                const isCurrent = state.currentProperty && prop.id === state.currentProperty.id;
+                const span = (prop.minY !== null && prop.minY !== undefined && prop.maxY !== null && prop.maxY !== undefined)
+                    ? ` <span style="color: var(--ink-muted); font-family: var(--font-mono); font-size: 11px;">(${prop.minY === prop.maxY ? prop.minY : `${prop.minY}–${prop.maxY}`})</span>`
+                    : '';
+                if (isCurrent) {
+                    html += `<li><strong>${esc(prop.adrs)}</strong>${span} <span style="color: var(--ink-muted); font-size: 11px;">(current)</span></li>`;
+                } else {
+                    const midYr = (prop.minY !== null && prop.minY !== undefined && prop.maxY !== null && prop.maxY !== undefined)
+                        ? Math.round((prop.minY + prop.maxY) / 2)
+                        : 'null';
+                    html += `<li><a href="#" class="actor-link" onclick="window.jumpToMatchedOwner('${escAttr(prop.id)}', '${escAttr(state.selectedPerson)}', ${midYr}); return false;">${esc(prop.adrs)}</a>${span}</li>`;
+                }
+            });
+            html += `</ul></div>`;
         }
     }
 
@@ -409,11 +464,24 @@ export function updateTimelineActiveYearCursor() {
     const cursor = document.getElementById('active-year-cursor');
     if (!cursor) return;
     const { startYear, endYear, pixelsPerYear } = timelineBounds;
-    const clampedYear = Math.max(startYear, Math.min(endYear, state.currentSelectedYear));
-    const x = (clampedYear - startYear) * pixelsPerYear;
+    const clampedStart = Math.max(startYear, Math.min(endYear, state.startYear));
+    const clampedEnd = Math.max(clampedStart, Math.min(endYear, state.endYear));
+    const x = (clampedStart - startYear) * pixelsPerYear;
+    const isRange = state.endYear > state.startYear;
+
     cursor.style.left = `${x}px`;
+    if (isRange) {
+        cursor.classList.add('is-range');
+        cursor.style.width = `${Math.max(4, (clampedEnd - clampedStart) * pixelsPerYear)}px`;
+    } else {
+        cursor.classList.remove('is-range');
+        cursor.style.width = '';
+    }
+
     const flag = cursor.querySelector('.active-year-flag');
-    if (flag) flag.textContent = state.currentSelectedYear;
+    if (flag) {
+        flag.textContent = isRange ? `${state.startYear}–${state.endYear}` : `${state.startYear}`;
+    }
 }
 
 export function renderBottomTimeline(keepScroll = false) {
@@ -549,12 +617,17 @@ export function renderBottomTimeline(keepScroll = false) {
     const DOC_STRIP_HEIGHT = Math.max(26, (maxDocStack * 8) + 14);
     const OWNERS_TRACK_HEIGHT = (Math.max(1, numLanes) * LANE_HEIGHT) + DOC_STRIP_HEIGHT;
 
-    const cursorX = (Math.max(START_YEAR, Math.min(END_YEAR, state.currentSelectedYear)) - START_YEAR) * PIXELS_PER_YEAR;
+    const clampedStart = Math.max(START_YEAR, Math.min(END_YEAR, state.startYear));
+    const clampedEnd = Math.max(clampedStart, Math.min(END_YEAR, state.endYear));
+    const cursorX = (clampedStart - START_YEAR) * PIXELS_PER_YEAR;
+    const isRange = state.endYear > state.startYear;
+    const cursorWidthStyle = isRange ? ` width: ${Math.max(4, (clampedEnd - clampedStart) * PIXELS_PER_YEAR)}px;` : '';
+    const cursorLabel = isRange ? `${state.startYear}–${state.endYear}` : `${state.startYear}`;
 
     let html = `<div class="timeline-wrapper" style="width: ${TOTAL_WIDTH}px; display: flex; flex-direction: column;">`;
 
-    // Vertical active-year cursor
-    html += `<div id="active-year-cursor" style="left: ${cursorX}px;"><span class="active-year-flag">${state.currentSelectedYear}</span></div>`;
+    // Vertical active-year hairline or range band
+    html += `<div id="active-year-cursor" class="${isRange ? 'is-range' : ''}" style="left: ${cursorX}px;${cursorWidthStyle}"><span class="active-year-flag">${cursorLabel}</span></div>`;
 
     // Background grid ticks
     for (let y = START_YEAR; y <= END_YEAR; y += 10) {
@@ -615,7 +688,7 @@ export function renderBottomTimeline(keepScroll = false) {
                     const targetProp = state.propertyData.find(p => p.id === targetId);
                     const targetName = targetProp && targetProp.adrs ? targetProp.adrs : targetId;
                     const jumpYr = Math.max(1400, parseInt(year, 10) - 1);
-                    html += `<div onclick="window.focusProperty('${targetId}', ${jumpYr})" class="related-tag pred-tag timeline-rel-tag" title="Predecessor: ${targetId}">${arrowLeft} ${targetName}</div>`;
+                    html += `<div onclick="window.focusProperty('${targetId}', ${jumpYr}, 'end')" class="related-tag pred-tag timeline-rel-tag" title="Predecessor: ${targetId}">${arrowLeft} ${targetName}</div>`;
                 });
                 html += `</div>`;
             }
@@ -626,7 +699,7 @@ export function renderBottomTimeline(keepScroll = false) {
                     const targetProp = state.propertyData.find(p => p.id === targetId);
                     const targetName = targetProp && targetProp.adrs ? targetProp.adrs : targetId;
                     const jumpYr = Math.min(1700, parseInt(year, 10) + 1);
-                    html += `<div onclick="window.focusProperty('${targetId}', ${jumpYr})" class="related-tag succ-tag timeline-rel-tag" title="Successor: ${targetId}">${targetName} ${arrowRight}</div>`;
+                    html += `<div onclick="window.focusProperty('${targetId}', ${jumpYr}, 'start')" class="related-tag succ-tag timeline-rel-tag" title="Successor: ${targetId}">${targetName} ${arrowRight}</div>`;
                 });
                 html += `</div>`;
             }
@@ -917,7 +990,8 @@ export function renderBottomTimeline(keepScroll = false) {
     if (keepScroll) {
         container.scrollLeft = previousScroll;
     } else {
-        const targetScroll = (state.currentSelectedYear - START_YEAR) * PIXELS_PER_YEAR;
+        const midYear = (state.startYear + state.endYear) / 2;
+        const targetScroll = (midYear - START_YEAR) * PIXELS_PER_YEAR;
         container.scrollLeft = targetScroll - (container.clientWidth / 2);
     }
 }

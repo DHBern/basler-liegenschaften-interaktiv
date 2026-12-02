@@ -12,6 +12,13 @@ export const state = {
     sidebarCollapsed: false,
 
     currentSelectedYear: 1450,
+    startYear: 1450,
+    endYear: 1460,
+    isPlaying: false,
+    playStep: 1,
+    priceMapScaleMode: 'relative', // 'raw' or 'relative'
+    activeConflictGroups: {},
+    activeConflictByPropertyId: {},
     currentView: 'owners',
     activeFilter: null,
 
@@ -25,7 +32,7 @@ export const state = {
     },
     COLOR_OTHER: '#8E887E',
     priceScales: {},
-    priceGraphMode: 'absolute', // 'absolute' or 'relative'
+    priceGraphMode: 'relative', // 'absolute' or 'relative'
 
     potentialMatches: {},
     potentialMatchHomonyms: {},
@@ -33,5 +40,9 @@ export const state = {
     actorProperties: {},
     showingAllMatchesOnMap: false,
     potentialMatchesExpanded: false,
-    potentialMatchesHelpOpen: false
+    potentialMatchesHelpOpen: false,
+
+    searchMode: 'all',
+    personSearchIndex: null,
+    fnameAnchorResolver: null
 };

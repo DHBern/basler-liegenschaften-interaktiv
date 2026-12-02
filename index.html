@@ -28,13 +28,20 @@
         </div>
 
         <div id="search-container">
-            <svg class="search-icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-                <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
-                <path d="M12.8 12.8 L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-            <input type="text" id="propertySearch" placeholder="Search address or dossier ID..." autocomplete="off" aria-label="Search property by address or dossier ID">
-            <span class="search-kbd" title="Press / to focus">/</span>
-            <button id="search-clear-btn" type="button" title="Clear search" aria-label="Clear search">&times;</button>
+            <div class="search-mode-toggle" role="group" aria-label="Search scope">
+                <button type="button" class="search-mode-btn active" data-search-mode="all" aria-pressed="true">All</button>
+                <button type="button" class="search-mode-btn" data-search-mode="address" aria-pressed="false">Addresses</button>
+                <button type="button" class="search-mode-btn" data-search-mode="person" aria-pressed="false">Persons</button>
+            </div>
+            <div class="search-input-wrap">
+                <svg class="search-icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                    <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M12.8 12.8 L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input type="text" id="propertySearch" placeholder="Search address, person, or dossier ID..." autocomplete="off" aria-label="Search property address, person name, or dossier ID">
+                <span class="search-kbd" title="Press / to focus">/</span>
+                <button id="search-clear-btn" type="button" title="Clear search" aria-label="Clear search">&times;</button>
+            </div>
             <div id="autocomplete-list" class="autocomplete-items"></div>
         </div>
 
@@ -130,19 +137,49 @@
                 </aside>
 
                 <!-- Floating Chronological Dock -->
-                <div id="time-dock" aria-label="Chronological time scrubber">
+                <div id="time-dock" aria-label="Chronological time range scrubber">
                     <div class="time-dock-top">
-                        <span class="time-dock-label">Active Year</span>
+                        <div class="time-play-group">
+                            <button type="button" id="play-toggle-btn" title="Play / Pause sliding window" aria-label="Play timeline" aria-pressed="false">
+                                <svg id="play-icon-svg" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                                    <path d="M4.5 3 L13 8 L4.5 13 Z" fill="currentColor"/>
+                                </svg>
+                                <svg id="pause-icon-svg" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="display: none;">
+                                    <rect x="3.5" y="3" width="3.2" height="10" rx="0.8" fill="currentColor"/>
+                                    <rect x="9.3" y="3" width="3.2" height="10" rx="0.8" fill="currentColor"/>
+                                </svg>
+                            </button>
+                            <div class="play-step-seg" role="group" aria-label="Play step size">
+                                <button type="button" class="play-step-btn active" data-play-step="1" aria-pressed="true">+1</button>
+                                <button type="button" class="play-step-btn" data-play-step="10" aria-pressed="false">+10</button>
+                            </div>
+                        </div>
+
                         <div class="time-step-group">
-                            <button type="button" class="year-step-btn" data-step="-10" title="Back 10 years">&minus;10</button>
-                            <button type="button" class="year-step-btn" data-step="-1" title="Back 1 year">&minus;1</button>
-                            <span id="yearDisplay">1450</span>
-                            <button type="button" class="year-step-btn" data-step="1" title="Forward 1 year">+1</button>
-                            <button type="button" class="year-step-btn" data-step="10" title="Forward 10 years">+10</button>
+                            <button type="button" class="year-step-btn" data-step="-10" title="Shift window back 10 years">&minus;10</button>
+                            <button type="button" class="year-step-btn" data-step="-1" title="Shift window back 1 year">&minus;1</button>
+                            <div class="year-display-wrap">
+                                <span id="yearDisplay">1450&ndash;1460</span>
+                            </div>
+                            <button type="button" class="year-step-btn" data-step="1" title="Shift window forward 1 year">+1</button>
+                            <button type="button" class="year-step-btn" data-step="10" title="Shift window forward 10 years">+10</button>
+                        </div>
+
+                        <div class="range-preset-group" role="group" aria-label="Window width presets">
+                            <button type="button" class="range-preset-btn" data-span="0">1y</button>
+                            <button type="button" class="range-preset-btn active" data-span="10">10y</button>
+                            <button type="button" class="range-preset-btn" data-span="25">25y</button>
+                            <button type="button" class="range-preset-btn" data-span="50">50y</button>
                         </div>
                     </div>
+
                     <div class="time-dock-slider-wrap">
-                        <input type="range" id="yearSlider" min="1400" max="1700" value="1450" step="1" aria-label="Active year slider">
+                        <div id="range-slider-track" role="group" aria-label="Time range slider">
+                            <div class="range-rail"></div>
+                            <div id="range-fill" title="Drag to slide window"></div>
+                            <div id="range-thumb-start" class="range-thumb" role="slider" tabindex="0" aria-label="Start year" aria-valuemin="1400" aria-valuemax="1700" aria-valuenow="1450"></div>
+                            <div id="range-thumb-end" class="range-thumb" role="slider" tabindex="0" aria-label="End year" aria-valuemin="1400" aria-valuemax="1700" aria-valuenow="1460"></div>
+                        </div>
                         <div class="year-ticks">
                             <button type="button" class="year-tick-btn" data-year="1400">1400</button>
                             <button type="button" class="year-tick-btn" data-year="1450">1450</button>
@@ -152,6 +189,16 @@
                             <button type="button" class="year-tick-btn" data-year="1650">1650</button>
                             <button type="button" class="year-tick-btn" data-year="1700">1700</button>
                         </div>
+                    </div>
+
+                    <div id="price-window-warning" style="display: none;" role="note">
+                        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                            <circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+                            <path d="M8 4.6V8.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                            <circle cx="8" cy="11.2" r="0.9" fill="currentColor"/>
+                        </svg>
+                        <span id="price-warning-text">Narrow window — widen to 25+ yrs for more telling price patterns.</span>
+                        <button type="button" id="widen-price-window-btn">Set 25 yrs</button>
                     </div>
                 </div>
 

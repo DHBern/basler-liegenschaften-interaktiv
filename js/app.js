@@ -16,7 +16,10 @@ import {
     toggleLegendFilter,
     resetLegendHighlight,
     highlightMatchProperties,
-    clearMatchHighlights
+    clearMatchHighlights,
+    buildPropertyIndices,
+    closeHoverTooltip,
+    setRangeSyncHandler
 } from './map.js';
 import {
     renderSidebar,
@@ -32,6 +35,8 @@ import {
 } from './sidebar.js';
 import { showPersonProfile, closeProfile, navigateBreadcrumb } from './profile.js';
 import { openModal, closeModal, changeImage, setupModalInteractions, downloadDocumentXml, zoomImage, resetImageZoom } from './modal.js';
+import { parseFnameManualTsv, createPersonSearchIndex, foldDiacritics } from './personSearch.js';
+import { renderHlsFootnote } from './hlsLinks.js';
 
 // 1. Expose global handlers for inline onclick attributes
 window.showPersonProfile = showPersonProfile;
@@ -52,6 +57,22 @@ window.focusProperty = focusProperty;
 window.hoverLegendCategory = hoverLegendCategory;
 window.unhoverLegendCategory = unhoverLegendCategory;
 window.toggleLegendFilter = toggleLegendFilter;
+
+window.setPriceMapScaleMode = function (mode) {
+    if (state.priceMapScaleMode === mode) return;
+    state.priceMapScaleMode = mode;
+    updateMap(false);
+    updateLegend();
+};
+
+window.switchConflictDossier = function (propertyId) {
+    const target = state.propertyData.find(p => p.id === propertyId);
+    if (!target) return;
+    state.selectedInstitution = null;
+    state.currentProperty = target;
+    updateMap(false);
+    renderSidebar();
+};
 
 window.jumpToMatchedOwner = function (propertyId, actorId, year = null) {
     clearMatchHighlights();
@@ -167,34 +188,310 @@ window.handleAxisYearClick = function (event, startYear, endYear, pixelsPerYear)
     const rect = axis.getBoundingClientRect();
     const clickX = event.clientX - rect.left;
     const rawYear = Math.round(startYear + (clickX / pixelsPerYear));
-    const clampedYear = Math.max(1400, Math.min(1700, Math.min(endYear, Math.max(startYear, rawYear))));
-    setActiveYear(clampedYear);
+    const clampedCenter = Math.max(1400, Math.min(1700, Math.min(endYear, Math.max(startYear, rawYear))));
+    const span = Math.max(0, state.endYear - state.startYear);
+    let nextStart = Math.max(1400, clampedCenter - Math.floor(span / 2));
+    let nextEnd = Math.min(1700, nextStart + span);
+    if (nextEnd === 1700) {
+        nextStart = Math.max(1400, 1700 - span);
+    }
+    setActiveRange(nextStart, nextEnd, { refreshMap: true, stopPlay: true });
 };
 
 const SHOW_WELCOME_PROMPT = true;
+const MIN_YEAR = 1400;
+const MAX_YEAR = 1700;
 let isDataLoaded = false;
+let refreshOpenSearch = null;
+let playTimer = null;
 
-function setActiveYear(year, refreshMap = true) {
-    const clamped = Math.max(1400, Math.min(1700, parseInt(year, 10)));
-    if (Number.isNaN(clamped)) return;
+function updatePriceWarningBanner() {
+    const warningEl = document.getElementById('price-window-warning');
+    if (!warningEl) return;
+    const span = state.endYear - state.startYear;
+    const show = state.colorMode === 'price' && span < 25;
+    warningEl.style.display = show ? 'flex' : 'none';
+}
 
-    state.currentSelectedYear = clamped;
-    const slider = document.getElementById('yearSlider');
+function syncTimeRangeUI() {
+    const s = state.startYear;
+    const e = state.endYear;
+    const span = e - s;
+
     const display = document.getElementById('yearDisplay');
-    if (slider) slider.value = clamped;
-    if (display) display.innerText = clamped;
+    if (display) {
+        display.innerText = span === 0 ? `${s}` : `${s}–${e}`;
+    }
 
+    const pctStart = ((s - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * 100;
+    const pctEnd = ((e - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * 100;
+
+    const thumbStart = document.getElementById('range-thumb-start');
+    const thumbEnd = document.getElementById('range-thumb-end');
+    const fill = document.getElementById('range-fill');
+
+    if (thumbStart) {
+        thumbStart.style.left = `${pctStart}%`;
+        thumbStart.setAttribute('aria-valuenow', String(s));
+    }
+    if (thumbEnd) {
+        thumbEnd.style.left = `${pctEnd}%`;
+        thumbEnd.setAttribute('aria-valuenow', String(e));
+    }
+    if (fill) {
+        fill.style.left = `${pctStart}%`;
+        fill.style.width = `${Math.max(0.8, pctEnd - pctStart)}%`;
+    }
+
+    document.querySelectorAll('.range-preset-btn[data-span]').forEach(btn => {
+        const targetSpan = parseInt(btn.dataset.span, 10);
+        btn.classList.toggle('active', targetSpan === span);
+    });
+
+    updatePriceWarningBanner();
     updateTimelineActiveYearCursor();
+}
+
+function stopPlayback() {
+    if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+    }
+    const wasPlaying = state.isPlaying;
+    state.isPlaying = false;
+
+    const btn = document.getElementById('play-toggle-btn');
+    const playSvg = document.getElementById('play-icon-svg');
+    const pauseSvg = document.getElementById('pause-icon-svg');
+    if (btn) {
+        btn.classList.remove('playing');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', 'Play timeline');
+    }
+    if (playSvg) playSvg.style.display = 'block';
+    if (pauseSvg) pauseSvg.style.display = 'none';
+
+    if (wasPlaying) {
+        updateMap(true);
+        if (state.colorMode === 'price') updateLegend();
+        if (state.currentProperty && state.currentView === 'owners') renderSidebarContent();
+    }
+}
+
+function advancePlaybackFrame() {
+    const span = state.endYear - state.startYear;
+    const step = state.playStep;
+    if (state.endYear >= MAX_YEAR) {
+        stopPlayback();
+        return;
+    }
+    let nextEnd = Math.min(MAX_YEAR, state.endYear + step);
+    let nextStart = Math.max(MIN_YEAR, nextEnd - span);
+    setActiveRange(nextStart, nextEnd, { refreshMap: true, isPlaying: true });
+    if (nextEnd >= MAX_YEAR) {
+        stopPlayback();
+    }
+}
+
+function startPlayback() {
+    stopPlayback();
+    closeHoverTooltip();
+
+    const span = state.endYear - state.startYear;
+    if (state.endYear >= MAX_YEAR) {
+        setActiveRange(MIN_YEAR, Math.min(MAX_YEAR, MIN_YEAR + span), { refreshMap: true, isPlaying: true });
+    }
+
+    state.isPlaying = true;
+    const btn = document.getElementById('play-toggle-btn');
+    const playSvg = document.getElementById('play-icon-svg');
+    const pauseSvg = document.getElementById('pause-icon-svg');
+    if (btn) {
+        btn.classList.add('playing');
+        btn.setAttribute('aria-pressed', 'true');
+        btn.setAttribute('aria-label', 'Pause timeline');
+    }
+    if (playSvg) playSvg.style.display = 'none';
+    if (pauseSvg) pauseSvg.style.display = 'block';
+
+    const intervalMs = state.playStep === 10 ? 620 : 420;
+    playTimer = setInterval(advancePlaybackFrame, intervalMs);
+}
+
+function togglePlayback() {
+    if (state.isPlaying) {
+        stopPlayback();
+    } else {
+        startPlayback();
+    }
+}
+
+function setActiveRange(startYear, endYear, options = {}) {
+    const { refreshMap = true, isPlaying = false, stopPlay = false } = options;
+    if (stopPlay && state.isPlaying) {
+        stopPlayback();
+    }
+
+    let s = Math.max(MIN_YEAR, Math.min(MAX_YEAR, parseInt(startYear, 10)));
+    let e = Math.max(MIN_YEAR, Math.min(MAX_YEAR, parseInt(endYear, 10)));
+    if (Number.isNaN(s) || Number.isNaN(e)) return;
+    if (s > e) {
+        const tmp = s;
+        s = e;
+        e = tmp;
+    }
+
+    state.startYear = s;
+    state.endYear = e;
+    state.currentSelectedYear = s;
+
+    syncTimeRangeUI();
 
     if (refreshMap) {
-        updateMap();
+        updateMap(true);
         if (state.colorMode === 'price') {
             updateLegend();
         }
-        if (state.currentProperty && state.currentView === 'owners') {
+        if (!isPlaying && state.currentProperty && state.currentView === 'owners') {
             renderSidebarContent();
         }
     }
+}
+
+function setupRangeSlider() {
+    const track = document.getElementById('range-slider-track');
+    const thumbStart = document.getElementById('range-thumb-start');
+    const thumbEnd = document.getElementById('range-thumb-end');
+    const fill = document.getElementById('range-fill');
+    if (!track || !thumbStart || !thumbEnd || !fill) return;
+
+    let dragMode = null; // 'start' | 'end' | 'window'
+    let dragAnchorYear = 0;
+    let initialStart = 1450;
+    let initialEnd = 1460;
+    let rafPending = false;
+
+    function clientXToYear(clientX) {
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        return Math.round(MIN_YEAR + ratio * (MAX_YEAR - MIN_YEAR));
+    }
+
+    function scheduleMapRefresh() {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+            rafPending = false;
+            updateMap(false);
+            if (state.colorMode === 'price') updateLegend();
+        });
+    }
+
+    thumbStart.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        stopPlayback();
+        dragMode = 'start';
+        thumbStart.classList.add('dragging');
+        thumbStart.setPointerCapture(e.pointerId);
+    });
+
+    thumbEnd.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        stopPlayback();
+        dragMode = 'end';
+        thumbEnd.classList.add('dragging');
+        thumbEnd.setPointerCapture(e.pointerId);
+    });
+
+    fill.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        stopPlayback();
+        dragMode = 'window';
+        dragAnchorYear = clientXToYear(e.clientX);
+        initialStart = state.startYear;
+        initialEnd = state.endYear;
+        fill.setPointerCapture(e.pointerId);
+    });
+
+    track.addEventListener('pointerdown', (e) => {
+        if (e.target === thumbStart || e.target === thumbEnd || e.target === fill) return;
+        stopPlayback();
+        const clickedYear = clientXToYear(e.clientX);
+        const span = state.endYear - state.startYear;
+        let nextStart = Math.max(MIN_YEAR, clickedYear - Math.floor(span / 2));
+        let nextEnd = Math.min(MAX_YEAR, nextStart + span);
+        if (nextEnd === MAX_YEAR) {
+            nextStart = Math.max(MIN_YEAR, MAX_YEAR - span);
+        }
+        setActiveRange(nextStart, nextEnd, { refreshMap: true, stopPlay: true });
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!dragMode) return;
+        const yr = clientXToYear(e.clientX);
+
+        if (dragMode === 'start') {
+            const nextStart = Math.max(MIN_YEAR, Math.min(state.endYear, yr));
+            setActiveRange(nextStart, state.endYear, { refreshMap: false });
+        } else if (dragMode === 'end') {
+            const nextEnd = Math.min(MAX_YEAR, Math.max(state.startYear, yr));
+            setActiveRange(state.startYear, nextEnd, { refreshMap: false });
+        } else if (dragMode === 'window') {
+            const delta = yr - dragAnchorYear;
+            const span = initialEnd - initialStart;
+            let nextStart = initialStart + delta;
+            let nextEnd = initialEnd + delta;
+            if (nextStart < MIN_YEAR) {
+                nextStart = MIN_YEAR;
+                nextEnd = MIN_YEAR + span;
+            } else if (nextEnd > MAX_YEAR) {
+                nextEnd = MAX_YEAR;
+                nextStart = MAX_YEAR - span;
+            }
+            setActiveRange(nextStart, nextEnd, { refreshMap: false });
+        }
+        scheduleMapRefresh();
+    });
+
+    window.addEventListener('pointerup', () => {
+        if (!dragMode) return;
+        dragMode = null;
+        thumbStart.classList.remove('dragging');
+        thumbEnd.classList.remove('dragging');
+        updateMap(true);
+        if (state.colorMode === 'price') updateLegend();
+        if (state.currentProperty && state.currentView === 'owners') renderSidebarContent();
+    });
+
+    function handleThumbKey(e, isStart) {
+        const delta = e.shiftKey ? 10 : 1;
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            if (isStart) setActiveRange(Math.max(MIN_YEAR, state.startYear - delta), state.endYear, { refreshMap: true, stopPlay: true });
+            else setActiveRange(state.startYear, Math.max(state.startYear, state.endYear - delta), { refreshMap: true, stopPlay: true });
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            if (isStart) setActiveRange(Math.min(state.endYear, state.startYear + delta), state.endYear, { refreshMap: true, stopPlay: true });
+            else setActiveRange(state.startYear, Math.min(MAX_YEAR, state.endYear + delta), { refreshMap: true, stopPlay: true });
+        }
+    }
+
+    thumbStart.addEventListener('keydown', (e) => handleThumbKey(e, true));
+    thumbEnd.addEventListener('keydown', (e) => handleThumbKey(e, false));
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatYearSpan(minY, maxY) {
+    if (minY === null || minY === undefined || maxY === null || maxY === undefined) return '';
+    return minY === maxY ? `${minY}` : `${minY}–${maxY}`;
 }
 
 function getPropertyActiveSpan(prop) {
@@ -276,35 +573,85 @@ function setupPanelResizer() {
 document.addEventListener('DOMContentLoaded', () => {
     setupModalInteractions();
     setupPanelResizer();
+    setupRangeSlider();
+    setRangeSyncHandler(setActiveRange);
+    syncTimeRangeUI();
 
-    // Time Dock controls
-    const slider = document.getElementById('yearSlider');
-    const display = document.getElementById('yearDisplay');
+    const playToggleBtn = document.getElementById('play-toggle-btn');
+    if (playToggleBtn) {
+        playToggleBtn.addEventListener('click', togglePlayback);
+    }
 
-    slider.addEventListener('input', (e) => {
-        const val = parseInt(e.target.value, 10);
-        display.innerText = val;
-        state.currentSelectedYear = val;
-        updateTimelineActiveYearCursor();
-    });
-
-    slider.addEventListener('change', (e) => {
-        setActiveYear(parseInt(e.target.value, 10), true);
+    document.querySelectorAll('.play-step-btn[data-play-step]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const step = parseInt(btn.dataset.playStep, 10);
+            state.playStep = step === 10 ? 10 : 1;
+            document.querySelectorAll('.play-step-btn[data-play-step]').forEach(b => {
+                const isActive = parseInt(b.dataset.playStep, 10) === state.playStep;
+                b.classList.toggle('active', isActive);
+                b.setAttribute('aria-pressed', String(isActive));
+            });
+            if (state.isPlaying) {
+                startPlayback();
+            }
+        });
     });
 
     document.querySelectorAll('.year-step-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const step = parseInt(btn.dataset.step, 10);
-            setActiveYear(state.currentSelectedYear + step, true);
+            const span = state.endYear - state.startYear;
+            let nextStart = state.startYear + step;
+            let nextEnd = state.endYear + step;
+            if (nextStart < MIN_YEAR) {
+                nextStart = MIN_YEAR;
+                nextEnd = MIN_YEAR + span;
+            } else if (nextEnd > MAX_YEAR) {
+                nextEnd = MAX_YEAR;
+                nextStart = MAX_YEAR - span;
+            }
+            setActiveRange(nextStart, nextEnd, { refreshMap: true, stopPlay: true });
+        });
+    });
+
+    document.querySelectorAll('.range-preset-btn[data-span]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetSpan = parseInt(btn.dataset.span, 10);
+            const mid = Math.round((state.startYear + state.endYear) / 2);
+            let nextStart = Math.max(MIN_YEAR, mid - Math.floor(targetSpan / 2));
+            let nextEnd = Math.min(MAX_YEAR, nextStart + targetSpan);
+            if (nextEnd === MAX_YEAR) {
+                nextStart = Math.max(MIN_YEAR, MAX_YEAR - targetSpan);
+            }
+            setActiveRange(nextStart, nextEnd, { refreshMap: true, stopPlay: true });
         });
     });
 
     document.querySelectorAll('.year-tick-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const yr = parseInt(btn.dataset.year, 10);
-            setActiveYear(yr, true);
+            const span = state.endYear - state.startYear;
+            let nextStart = Math.max(MIN_YEAR, yr - Math.floor(span / 2));
+            let nextEnd = Math.min(MAX_YEAR, nextStart + span);
+            if (nextEnd === MAX_YEAR) {
+                nextStart = Math.max(MIN_YEAR, MAX_YEAR - span);
+            }
+            setActiveRange(nextStart, nextEnd, { refreshMap: true, stopPlay: true });
         });
     });
+
+    const widenPriceBtn = document.getElementById('widen-price-window-btn');
+    if (widenPriceBtn) {
+        widenPriceBtn.addEventListener('click', () => {
+            const mid = Math.round((state.startYear + state.endYear) / 2);
+            let nextStart = Math.max(MIN_YEAR, mid - 12);
+            let nextEnd = Math.min(MAX_YEAR, nextStart + 25);
+            if (nextEnd === MAX_YEAR) {
+                nextStart = Math.max(MIN_YEAR, MAX_YEAR - 25);
+            }
+            setActiveRange(nextStart, nextEnd, { refreshMap: true, stopPlay: true });
+        });
+    }
 
     // Unified Layers & Legend Panel controls
     const layersPanel = document.getElementById('layers-panel');
@@ -341,6 +688,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('mapColorMode').addEventListener('change', (e) => {
         state.colorMode = e.target.value;
         state.activeFilter = null;
+        updatePriceWarningBanner();
         updateMap();
         updateLegend();
     });
@@ -374,6 +722,37 @@ document.addEventListener('DOMContentLoaded', () => {
     const clearSearchBtn = document.getElementById('search-clear-btn');
     const searchKbd = document.querySelector('.search-kbd');
     const autocompleteList = document.getElementById('autocomplete-list');
+    const modeButtons = document.querySelectorAll('.search-mode-btn[data-search-mode]');
+
+    const SEARCH_PLACEHOLDERS = {
+        all: 'Search address, person, or dossier ID...',
+        address: 'Search address or dossier ID...',
+        person: 'Search person name (e.g. Johann von Amerbach)...'
+    };
+
+    const RECOMMENDED_PERSONS = [
+        { query: 'Konrad Witz', meta: 'Painter · c. 1400–1446' },
+        { query: 'Johann von Amerbach', meta: 'Humanist Printer · c. 1440–1513' },
+        { query: 'Johann Froben', meta: 'Printer & Publisher · c. 1460–1527' },
+        { query: 'Urs Graf', meta: 'Goldsmith & Printmaker · c. 1485–1528' },
+        { query: 'Hans Holbein', meta: 'Renaissance Painter · 1497–1543' },
+        { query: 'Isaac Keller', meta: 'Physician · 1530–1596, fled 1579' },
+        { query: 'Felix Platter', meta: 'Physician & Chronicler · 1536–1614' },
+        { query: 'Caspar Bauhin', meta: 'Botanist & Anatomist · 1560–1624' },
+        { query: 'Johann Rudolf Wettstein', meta: 'Mayor of Basel · 1594–1666' }
+    ];
+
+    const RECOMMENDED_ADDRESSES = [
+        { query: 'Freie Strasse', meta: 'Commercial spine' },
+        { query: 'Münsterplatz', meta: 'Cathedral hill' },
+        { query: 'Marktplatz', meta: 'Town hall square' },
+        { query: 'Rheingasse', meta: 'Kleinbasel riverfront' },
+        { query: 'Spalenberg', meta: 'Craft & guild quarter' }
+    ];
+
+    let searchDebounceTimer = null;
+    let activeAutocompleteIdx = -1;
+    let currentAutocompleteActions = [];
 
     function updateSearchChrome() {
         const hasVal = searchInput.value.length > 0;
@@ -381,66 +760,359 @@ document.addEventListener('DOMContentLoaded', () => {
         if (searchKbd) searchKbd.style.display = hasVal ? 'none' : 'inline-block';
     }
 
-    searchInput.addEventListener('input', function () {
-        updateSearchChrome();
-        const val = this.value.trim().toLowerCase();
+    function clearHoverHighlightSafe() {
+        if (!state.showingAllMatchesOnMap) {
+            clearMatchHighlights();
+        }
+    }
+
+    function closeAutocomplete() {
         autocompleteList.innerHTML = '';
+        autocompleteList.classList.remove('open');
+        activeAutocompleteIdx = -1;
+        currentAutocompleteActions = [];
+        clearHoverHighlightSafe();
+    }
 
-        if (!val) {
-            autocompleteList.classList.remove('open');
-            return;
-        }
+    function showRecommendedSearches() {
+        autocompleteList.innerHTML = '';
+        activeAutocompleteIdx = -1;
+        currentAutocompleteActions = [];
+        clearHoverHighlightSafe();
 
-        const matches = state.propertyData.filter(p =>
-            p.id.toLowerCase().includes(val) ||
-            (p.adrs && p.adrs.toLowerCase().includes(val))
-        ).slice(0, 15);
+        const isAddressMode = state.searchMode === 'address';
+        const recommendations = isAddressMode ? RECOMMENDED_ADDRESSES : RECOMMENDED_PERSONS;
+        const subtitle = isAddressMode ? 'Notable Basel Streets' : 'Notable Basel Figures';
 
-        if (matches.length === 0) {
-            autocompleteList.classList.remove('open');
-            return;
-        }
+        const hdr = document.createElement('div');
+        hdr.className = 'autocomplete-section-header';
+        hdr.innerHTML = `<span>Recommended Searches</span><span class="autocomplete-section-count">${escapeHtml(subtitle)}</span>`;
+        autocompleteList.appendChild(hdr);
 
-        matches.forEach(match => {
+        const searchIconSvg = `<svg class="autocomplete-suggestion-icon" viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12.8 12.8 L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+
+        recommendations.forEach(rec => {
             const item = document.createElement('div');
-            item.className = 'autocomplete-item';
-            const address = match.adrs || 'No Address';
-            const span = getPropertyActiveSpan(match);
+            item.className = 'autocomplete-item autocomplete-suggestion';
             item.innerHTML = `
-                <span class="autocomplete-address">${address}</span>
-                <span class="autocomplete-meta">
-                    <span>${match.id}</span>
-                    ${span ? `<span>${span}</span>` : ''}
-                </span>
+                <div class="autocomplete-suggestion-left">
+                    ${searchIconSvg}
+                    <span class="autocomplete-address">${escapeHtml(rec.query)}</span>
+                </div>
+                <span class="autocomplete-suggestion-meta">${escapeHtml(rec.meta)}</span>
             `;
 
-            item.addEventListener('click', function () {
-                searchInput.value = address;
+            const onSelect = (event) => {
+                if (event) event.stopPropagation();
+                if (searchDebounceTimer) {
+                    clearTimeout(searchDebounceTimer);
+                    searchDebounceTimer = null;
+                }
+                searchInput.value = rec.query;
                 updateSearchChrome();
-                autocompleteList.innerHTML = '';
-                autocompleteList.classList.remove('open');
-                focusProperty(match.id);
-            });
+                runSearch();
+                searchInput.focus();
+            };
+
+            item.addEventListener('click', onSelect);
+            currentAutocompleteActions.push({ onSelect, propIds: [] });
             autocompleteList.appendChild(item);
         });
 
         autocompleteList.classList.add('open');
+    }
+
+    function setActiveAutocompleteItem(nextIdx) {
+        const items = autocompleteList.querySelectorAll('.autocomplete-item');
+        if (items.length === 0) {
+            activeAutocompleteIdx = -1;
+            return;
+        }
+        items.forEach(el => el.classList.remove('active'));
+        if (nextIdx < 0) nextIdx = items.length - 1;
+        if (nextIdx >= items.length) nextIdx = 0;
+        activeAutocompleteIdx = nextIdx;
+        const activeEl = items[activeAutocompleteIdx];
+        activeEl.classList.add('active');
+        activeEl.scrollIntoView({ block: 'nearest' });
+
+        const action = currentAutocompleteActions[activeAutocompleteIdx];
+        if (action && action.propIds && action.propIds.length > 0) {
+            highlightMatchProperties(action.propIds, 'hover', 2);
+        } else {
+            clearHoverHighlightSafe();
+        }
+    }
+
+    function runSearch() {
+        const rawVal = searchInput.value.trim();
+        autocompleteList.innerHTML = '';
+        activeAutocompleteIdx = -1;
+        currentAutocompleteActions = [];
+
+        if (!rawVal) {
+            closeAutocomplete();
+            return;
+        }
+
+        const mode = state.searchMode || 'all';
+        const foldedVal = foldDiacritics(rawVal);
+
+        let allPropMatches = [];
+        if (mode === 'all' || mode === 'address') {
+            allPropMatches = state.propertyData.filter(p =>
+                p.id.toLowerCase().includes(foldedVal) ||
+                (p.adrs && foldDiacritics(p.adrs).includes(foldedVal))
+            );
+        }
+
+        let personSearchRes = { results: [], totalMatches: 0 };
+        if ((mode === 'all' || mode === 'person') && rawVal.length >= 2 && state.personSearchIndex) {
+            const personFetchLimit = mode === 'person' ? 25 : 20;
+            personSearchRes = state.personSearchIndex.search(rawVal, { limit: personFetchLimit });
+        }
+
+        let propLimit = 15;
+        let personLimit = 25;
+        if (mode === 'all') {
+            if (allPropMatches.length > 0 && personSearchRes.results.length > 0) {
+                propLimit = 6;
+                personLimit = 12;
+            } else {
+                propLimit = 15;
+                personLimit = 20;
+            }
+        }
+
+        const propMatches = allPropMatches.slice(0, propLimit);
+        const personMatches = personSearchRes.results.slice(0, personLimit);
+
+        if (propMatches.length === 0 && personMatches.length === 0) {
+            clearHoverHighlightSafe();
+            if (mode === 'person' && rawVal.length < 2) {
+                autocompleteList.innerHTML = `<div class="autocomplete-empty">Type at least 2 characters to search person names&hellip;</div>`;
+                autocompleteList.classList.add('open');
+            } else if (isDataLoaded) {
+                autocompleteList.innerHTML = `<div class="autocomplete-empty">No matching ${mode === 'address' ? 'addresses' : (mode === 'person' ? 'persons' : 'properties or persons')} found.</div>`;
+                autocompleteList.classList.add('open');
+            } else {
+                autocompleteList.classList.remove('open');
+            }
+            return;
+        }
+
+        const showSectionHeaders = (mode === 'all') || (propMatches.length > 0 && personMatches.length > 0);
+
+        if (propMatches.length > 0) {
+            if (showSectionHeaders) {
+                const hdr = document.createElement('div');
+                hdr.className = 'autocomplete-section-header';
+                hdr.innerHTML = `<span>Properties</span><span class="autocomplete-section-count">${allPropMatches.length}</span>`;
+                autocompleteList.appendChild(hdr);
+            }
+
+            propMatches.forEach(match => {
+                const item = document.createElement('div');
+                item.className = 'autocomplete-item';
+                const address = match.adrs || 'No Address';
+                const span = getPropertyActiveSpan(match);
+                item.innerHTML = `
+                    <div class="autocomplete-primary-row">
+                        <span class="autocomplete-address">${escapeHtml(address)}</span>
+                        ${span ? `<span class="autocomplete-years">${escapeHtml(span)}</span>` : ''}
+                    </div>
+                    <div class="autocomplete-meta">
+                        <span class="autocomplete-meta-left">${escapeHtml(match.id)}</span>
+                    </div>
+                `;
+
+                const onSelect = () => {
+                    searchInput.value = address;
+                    updateSearchChrome();
+                    closeAutocomplete();
+                    focusProperty(match.id);
+                };
+
+                item.addEventListener('click', onSelect);
+                item.addEventListener('mouseenter', () => {
+                    highlightMatchProperties([match.id], 'hover', 2);
+                });
+                item.addEventListener('mouseleave', clearHoverHighlightSafe);
+
+                currentAutocompleteActions.push({ onSelect, propIds: [match.id] });
+                autocompleteList.appendChild(item);
+            });
+        }
+
+        if (personMatches.length > 0) {
+            if (showSectionHeaders) {
+                const hdr = document.createElement('div');
+                hdr.className = 'autocomplete-section-header';
+                const countLabel = personSearchRes.totalMatches > personMatches.length
+                    ? `${personMatches.length} of ${personSearchRes.totalMatches}`
+                    : `${personSearchRes.totalMatches}`;
+                hdr.innerHTML = `<span>Persons</span><span class="autocomplete-section-count">${escapeHtml(countLabel)}</span>`;
+                autocompleteList.appendChild(hdr);
+            }
+
+            personMatches.forEach(match => {
+                const item = document.createElement('div');
+                item.className = 'autocomplete-item';
+
+                let badgeHtml = '';
+                if (match.matchKind === 'anchor' && match.anchorDisplay) {
+                    badgeHtml = `<span class="autocomplete-badge badge-anchor" title="Matched via first-name anchor ${escapeHtml(match.anchorDisplay)}">Anchor: ${escapeHtml(match.anchorDisplay)}</span>`;
+                } else if (match.matchKind === 'fuzzy') {
+                    badgeHtml = `<span class="autocomplete-badge badge-fuzzy" title="Fuzzy / phonetic spelling match">Fuzzy</span>`;
+                }
+
+                const yearSpan = formatYearSpan(match.minY, match.maxY);
+                const variantLineHtml = (match.matchedVariant && match.matchedVariant !== match.name)
+                    ? `<div class="autocomplete-variant-line">Variant: ${escapeHtml(match.matchedVariant)}</div>`
+                    : '';
+
+                const primaryProp = match.props && match.props.length > 0 ? match.props[0] : null;
+                const propText = primaryProp
+                    ? `${primaryProp.adrs}${match.props.length > 1 ? ` (+${match.props.length - 1})` : ''}`
+                    : '';
+                const occText = (match.occ && match.occ.length > 0)
+                    ? match.occ.slice(0, 2).join(', ') + (match.occ.length > 2 ? '…' : '')
+                    : '';
+
+                item.innerHTML = `
+                    <div class="autocomplete-primary-row">
+                        <div class="autocomplete-primary-left">
+                            <span class="autocomplete-address">${escapeHtml(match.name)}${renderHlsFootnote(match.actorId)}</span>
+                            ${badgeHtml}
+                        </div>
+                        ${yearSpan ? `<span class="autocomplete-years">${escapeHtml(yearSpan)}</span>` : ''}
+                    </div>
+                    ${variantLineHtml}
+                    ${(propText || occText) ? `<div class="autocomplete-meta">
+                        <span class="autocomplete-meta-left">${escapeHtml(propText)}</span>
+                        ${occText ? `<span class="autocomplete-meta-right">${escapeHtml(occText)}</span>` : ''}
+                    </div>` : ''}
+                `;
+
+                const propIds = (match.props || []).map(p => p.id).filter(Boolean);
+                const onSelect = () => {
+                    searchInput.value = match.name;
+                    updateSearchChrome();
+                    closeAutocomplete();
+                    if (primaryProp) {
+                        let jumpYear = null;
+                        if (primaryProp.minY !== null && primaryProp.minY !== undefined &&
+                            primaryProp.maxY !== null && primaryProp.maxY !== undefined) {
+                            jumpYear = Math.round((primaryProp.minY + primaryProp.maxY) / 2);
+                        } else if (match.minY !== null && match.maxY !== null) {
+                            jumpYear = Math.round((match.minY + match.maxY) / 2);
+                        }
+                        window.jumpToMatchedOwner(primaryProp.id, match.actorId, jumpYear);
+                    }
+                };
+
+                item.addEventListener('click', onSelect);
+                item.addEventListener('mouseenter', () => {
+                    if (propIds.length > 0) {
+                        highlightMatchProperties(propIds, 'hover', 2);
+                    }
+                });
+                item.addEventListener('mouseleave', clearHoverHighlightSafe);
+
+                currentAutocompleteActions.push({ onSelect, propIds });
+                autocompleteList.appendChild(item);
+            });
+        }
+
+        autocompleteList.classList.add('open');
+    }
+
+    modeButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const nextMode = btn.dataset.searchMode;
+            if (!nextMode || state.searchMode === nextMode) return;
+            state.searchMode = nextMode;
+            modeButtons.forEach(b => {
+                const isActive = b.dataset.searchMode === nextMode;
+                b.classList.toggle('active', isActive);
+                b.setAttribute('aria-pressed', String(isActive));
+            });
+            searchInput.placeholder = SEARCH_PLACEHOLDERS[nextMode] || SEARCH_PLACEHOLDERS.all;
+            if (searchInput.value.trim()) {
+                runSearch();
+            } else {
+                showRecommendedSearches();
+            }
+            searchInput.focus();
+        });
     });
 
+    searchInput.addEventListener('focus', () => {
+        if (!searchInput.value.trim()) {
+            showRecommendedSearches();
+        }
+    });
+
+    searchInput.addEventListener('input', function () {
+        updateSearchChrome();
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        if (!this.value.trim()) {
+            if (document.activeElement === searchInput) {
+                showRecommendedSearches();
+            } else {
+                closeAutocomplete();
+            }
+            return;
+        }
+        searchDebounceTimer = setTimeout(runSearch, 90);
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+        if (!autocompleteList.classList.contains('open')) return;
+        const count = currentAutocompleteActions.length;
+
+        if (e.key === 'ArrowDown') {
+            if (count === 0) return;
+            e.preventDefault();
+            setActiveAutocompleteItem(activeAutocompleteIdx + 1);
+        } else if (e.key === 'ArrowUp') {
+            if (count === 0) return;
+            e.preventDefault();
+            setActiveAutocompleteItem(activeAutocompleteIdx - 1);
+        } else if (e.key === 'Enter') {
+            if (count === 0) return;
+            e.preventDefault();
+            const targetIdx = activeAutocompleteIdx >= 0 ? activeAutocompleteIdx : 0;
+            if (currentAutocompleteActions[targetIdx]) {
+                currentAutocompleteActions[targetIdx].onSelect();
+            }
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAutocomplete();
+        }
+    });
+
+    refreshOpenSearch = () => {
+        if (searchInput.value.trim() && document.activeElement === searchInput) {
+            runSearch();
+        }
+    };
+
     if (clearSearchBtn) {
-        clearSearchBtn.addEventListener('click', () => {
+        clearSearchBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
             searchInput.value = '';
-            autocompleteList.innerHTML = '';
-            autocompleteList.classList.remove('open');
             updateSearchChrome();
             searchInput.focus();
+            showRecommendedSearches();
         });
     }
 
     document.addEventListener('click', function (e) {
         if (!e.target.closest('#search-container')) {
-            autocompleteList.innerHTML = '';
-            autocompleteList.classList.remove('open');
+            closeAutocomplete();
         }
     });
 
@@ -474,8 +1146,9 @@ Promise.all([
     fetch('prepare_data/zuenfte.tsv').then(res => res.text()),
     fetch('datasets/price_history.json').then(res => res.json()),
     fetch('datasets/price_colorscale_stats.json').then(res => res.json()),
-    fetch('datasets/occ_groups.json').then(res => res.json())
-]).then(([geoJsonData, fetchedPersons, fetchedDocs, tsvData, fetchedPrices, fetchedPriceScales, fetchedGroupings]) => {
+    fetch('datasets/occ_groups.json').then(res => res.json()),
+    fetch('prepare_data/fname_manual.tsv').then(res => res.ok ? res.text() : '').catch(() => '')
+]).then(([geoJsonData, fetchedPersons, fetchedDocs, tsvData, fetchedPrices, fetchedPriceScales, fetchedGroupings, fnameManualTsv]) => {
     geoJsonData.features.sort((a, b) => (b.properties.area || 0) - (a.properties.area || 0));
 
     const propertyLookup = {};
@@ -533,6 +1206,25 @@ Promise.all([
         finalActorProps[aid] = Object.values(propMap).sort((a, b) => (a.minY ?? 9999) - (b.minY ?? 9999));
     }
     state.actorProperties = finalActorProps;
+
+    state.fnameAnchorResolver = parseFnameManualTsv(fnameManualTsv);
+    state.personSearchIndex = createPersonSearchIndex({
+        personsData: state.personsData,
+        actorProperties: state.actorProperties,
+        anchorResolver: state.fnameAnchorResolver
+    });
+
+    const scheduleIdle = window.requestIdleCallback || (fn => setTimeout(() => fn({ timeRemaining: () => 25 }), 16));
+    const buildIndexStep = () => {
+        if (!state.personSearchIndex || state.personSearchIndex.isReady()) return;
+        const done = state.personSearchIndex.buildNextChunk(4000);
+        if (!done) {
+            scheduleIdle(buildIndexStep);
+        } else if (refreshOpenSearch) {
+            refreshOpenSearch();
+        }
+    };
+    scheduleIdle(buildIndexStep);
 
     const lines = tsvData.trim().split('\n');
     const headers = lines[0].split('\t').map(h => h.trim());
@@ -595,10 +1287,15 @@ Promise.all([
     state.palettes.gewerbe = generateArchivalPalette(Array.from(uniqueGewerbe));
 
     propertyLayer.addData(geoJsonData);
+    buildPropertyIndices();
+    syncTimeRangeUI();
     updateMap();
     updateLegend();
 
     isDataLoaded = true;
+    if (refreshOpenSearch) {
+        refreshOpenSearch();
+    }
     const banner = document.getElementById('loading-banner');
     if (banner) banner.style.display = 'none';
 

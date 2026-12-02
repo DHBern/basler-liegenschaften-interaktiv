@@ -2,6 +2,7 @@
 import { state } from './state.js';
 import { renderSidebarContent } from './sidebar.js';
 import { clearMatchHighlights } from './map.js';
+import { renderHlsFootnote } from './hlsLinks.js';
 
 const REASON_LABELS = {
     yr_overlap: { label: 'Overlapping years', warn: false },
@@ -155,7 +156,7 @@ export function renderPotentialMatchesHtml(personId) {
                     onmouseenter="window.hoverMatchProperties('${escapeAttr(propIdsCsv)}', ${tier})"
                     onmouseleave="window.unhoverMatchProperties()">
             <div class="pm-header">
-                <a href="#" class="actor-link pm-name" onclick="window.showPersonProfile('${escapeAttr(targetId)}'); return false;">${escapeHtml(targetName)}</a>
+                <a href="#" class="actor-link pm-name" onclick="window.showPersonProfile('${escapeAttr(targetId)}'); return false;">${escapeHtml(targetName)}</a>${renderHlsFootnote(targetId)}
                 <span class="pm-badge ${badgeClass}">${badgeLabel}</span>
             </div>
             ${metaParts.length > 0 ? `<div class="pm-meta">${metaParts.join(' · ')}</div>` : ''}
@@ -217,7 +218,7 @@ export function buildDrilledProfileHtml(personId) {
     }
 
     let html = `<div class="actor-card">
-                    <h3 class="actor-card-name">${actor.n || 'Unknown Actor'}</h3>`;
+                    <h3 class="actor-card-name">${actor.n || 'Unknown Actor'}${renderHlsFootnote(personId)}</h3>`;
 
     if (actor.variants && actor.variants.length > 0) {
         html += `<details class="variants-details">

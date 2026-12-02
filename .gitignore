@@ -23,3 +23,4 @@
 !/prepare_data/documents.json
 !/prepare_data/zuenfte.tsv
 !/prepare_data/potential_matches.json
+!/prepare_data/fname_manual.tsv
