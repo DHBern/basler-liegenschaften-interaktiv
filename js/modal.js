@@ -1,5 +1,6 @@
 // js/modal.js
 import { state } from './state.js';
+import { syncCardHash } from './permalink.js';
 
 const XML_REPO_RAW_BASE = 'https://raw.githubusercontent.com/DHBern/economies-of-space-automatically-annotated-data/master/street_data';
 const XML_REPO_BLOB_BASE = 'https://github.com/DHBern/economies-of-space-automatically-annotated-data/blob/master/street_data';
@@ -149,13 +150,24 @@ export function openModal(docId) {
     if (!doc) return;
 
     const streetId = getStreetId(doc.dossier);
-    const actionsHtml = streetId ? `
-        <div class="modal-actions">
-            <button class="xml-download-btn" type="button" onclick="window.downloadDocumentXml('${docId}', this)">&#11015; Download Document XML</button>
-            <a class="xml-github-link" href="${XML_REPO_BLOB_BASE}/street_${streetId}.xml" target="_blank" rel="noopener noreferrer">View Street XML on GitHub &#8599;</a>
-            <span id="xml-download-status" class="xml-status"></span>
-        </div>
+    const xmlActionsHtml = streetId ? `
+        <button class="xml-download-btn" type="button" onclick="window.downloadDocumentXml('${docId}', this)">&#11015; Download Document XML</button>
+        <a class="xml-github-link" href="${XML_REPO_BLOB_BASE}/street_${streetId}.xml" target="_blank" rel="noopener noreferrer">View Street XML on GitHub &#8599;</a>
+        <span id="xml-download-status" class="xml-status"></span>
     ` : '';
+    const actionsHtml = `
+        <div class="modal-actions">
+            <button class="xml-download-btn modal-copy-link-btn" type="button" onclick="window.copyCardLink('${docId}', this)">
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                    <path d="M6.5 9.5 L9.5 6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    <path d="M8.2 5.2 L9.6 3.8 a2.3 2.3 0 0 1 3.2 3.2 L11.4 8.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    <path d="M7.8 10.8 L6.4 12.2 a2.3 2.3 0 0 1 -3.2 -3.2 L4.6 7.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <span>Copy Card Link</span>
+            </button>
+            ${xmlActionsHtml}
+        </div>
+    `;
 
     document.getElementById('modal-text-content').innerHTML = `
         <h2 class="modal-doc-title">Document: ${doc.y}</h2>
@@ -176,11 +188,13 @@ export function openModal(docId) {
         viewerArea.style.display = 'none';
     }
     document.getElementById('modal-overlay').style.display = 'flex';
+    syncCardHash(docId);
 }
 
 export function closeModal(event) {
     if (!event || event.target.id === 'modal-overlay') {
         document.getElementById('modal-overlay').style.display = 'none';
+        syncCardHash(null);
     }
 }
 

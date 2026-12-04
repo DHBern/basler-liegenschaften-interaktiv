@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { getMarkerColor, updateMap, clearMatchHighlights } from './map.js';
 import { renderSourceFootnotes, buildDrilledProfileHtml, renderPotentialMatchesHtml } from './profile.js';
 import { renderHlsFootnote } from './hlsLinks.js';
+import { syncDossierHash } from './permalink.js';
 
 let lastPropertyId = null;
 
@@ -90,14 +91,19 @@ export function closeSidebar() {
 
     closeBottomPanel();
     updateMap(false);
+    syncDossierHash();
 }
 
 export function renderInstitutionInSidebar(inst) {
     if (!inst) return;
     openSidebar();
+    syncDossierHash();
 
     const eyebrow = document.querySelector('#sidebar-header .register-eyebrow');
     if (eyebrow) eyebrow.textContent = 'Institution';
+
+    const copyBtn = document.getElementById('sidebar-copy-link-btn');
+    if (copyBtn) copyBtn.style.display = 'none';
 
     document.getElementById('sidebar-title').innerHTML = `
         ${inst.name}
@@ -135,9 +141,13 @@ export function renderSidebar(forceOpen = true) {
     }
 
     openSidebar();
+    syncDossierHash();
 
     const eyebrow = document.querySelector('#sidebar-header .register-eyebrow');
     if (eyebrow) eyebrow.textContent = 'Registerkarte';
+
+    const copyBtn = document.getElementById('sidebar-copy-link-btn');
+    if (copyBtn) copyBtn.style.display = '';
 
     const titleStr = state.currentProperty.adrs ? state.currentProperty.adrs : 'Property';
     const span = getPropertyTimeSpan(state.currentProperty);
