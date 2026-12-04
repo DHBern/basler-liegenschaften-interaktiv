@@ -1,5 +1,6 @@
 // js/modal.js
 import { state } from './state.js';
+import { syncCardHash } from './permalink.js';
 
 const XML_REPO_RAW_BASE = 'https://raw.githubusercontent.com/DHBern/economies-of-space-automatically-annotated-data/master/street_data';
 const XML_REPO_BLOB_BASE = 'https://github.com/DHBern/economies-of-space-automatically-annotated-data/blob/master/street_data';
@@ -176,11 +177,13 @@ export function openModal(docId) {
         viewerArea.style.display = 'none';
     }
     document.getElementById('modal-overlay').style.display = 'flex';
+    syncCardHash(docId);
 }
 
 export function closeModal(event) {
     if (!event || event.target.id === 'modal-overlay') {
         document.getElementById('modal-overlay').style.display = 'none';
+        syncCardHash(null);
     }
 }
 

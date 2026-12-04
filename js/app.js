@@ -37,6 +37,7 @@ import { showPersonProfile, closeProfile, navigateBreadcrumb } from './profile.j
 import { openModal, closeModal, changeImage, setupModalInteractions, downloadDocumentXml, zoomImage, resetImageZoom } from './modal.js';
 import { parseFnameManualTsv, createPersonSearchIndex, foldDiacritics } from './personSearch.js';
 import { renderHlsFootnote } from './hlsLinks.js';
+import { readPermalink, startPermalinks } from './permalink.js';
 
 // 1. Expose global handlers for inline onclick attributes
 window.showPersonProfile = showPersonProfile;
@@ -1303,6 +1304,8 @@ Promise.all([
     if (hint && !state.currentProperty && !state.selectedInstitution) {
         hint.style.display = 'flex';
     }
+
+    startPermalinks({ open: focusProperty, openCard: openModal, closeCard: closeModal });
 }).catch(err => {
     console.error('Error loading data:', err);
     const loadingText = document.getElementById('loading-text');
@@ -1347,7 +1350,8 @@ fetch('intro.html')
     .then(html => {
         document.body.insertAdjacentHTML('beforeend', html);
 
-        if (SHOW_WELCOME_PROMPT && !localStorage.getItem('hasSeenIntroPrompt')) {
+        // A link to a dossier leads straight to it, without the welcome prompt in front
+        if (SHOW_WELCOME_PROMPT && !localStorage.getItem('hasSeenIntroPrompt') && !readPermalink()) {
             const promptOverlay = document.getElementById('welcome-prompt-overlay');
             if (promptOverlay) {
                 promptOverlay.style.display = 'flex';
