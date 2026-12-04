@@ -102,6 +102,9 @@ export function renderInstitutionInSidebar(inst) {
     const eyebrow = document.querySelector('#sidebar-header .register-eyebrow');
     if (eyebrow) eyebrow.textContent = 'Institution';
 
+    const copyBtn = document.getElementById('sidebar-copy-link-btn');
+    if (copyBtn) copyBtn.style.display = 'none';
+
     document.getElementById('sidebar-title').innerHTML = `
         ${inst.name}
         <div class="sidebar-id-line"><span>${inst.type}</span></div>
@@ -142,6 +145,9 @@ export function renderSidebar(forceOpen = true) {
 
     const eyebrow = document.querySelector('#sidebar-header .register-eyebrow');
     if (eyebrow) eyebrow.textContent = 'Registerkarte';
+
+    const copyBtn = document.getElementById('sidebar-copy-link-btn');
+    if (copyBtn) copyBtn.style.display = '';
 
     const titleStr = state.currentProperty.adrs ? state.currentProperty.adrs : 'Property';
     const span = getPropertyTimeSpan(state.currentProperty);

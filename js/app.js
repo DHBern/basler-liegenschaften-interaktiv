@@ -37,7 +37,14 @@ import { showPersonProfile, closeProfile, navigateBreadcrumb } from './profile.j
 import { openModal, closeModal, changeImage, setupModalInteractions, downloadDocumentXml, zoomImage, resetImageZoom } from './modal.js';
 import { parseFnameManualTsv, createPersonSearchIndex, foldDiacritics } from './personSearch.js';
 import { renderHlsFootnote } from './hlsLinks.js';
-import { readPermalink, startPermalinks } from './permalink.js';
+import {
+    readPermalink,
+    startPermalinks,
+    syncYearHash,
+    getDossierPermalinkUrl,
+    getCardPermalinkUrl,
+    getShareViewUrl
+} from './permalink.js';
 
 // 1. Expose global handlers for inline onclick attributes
 window.showPersonProfile = showPersonProfile;
@@ -144,6 +151,140 @@ window.copyCitation = function (btnEl) {
             setTimeout(() => { btnEl.textContent = orig; }, 1600);
         }
     }).catch(() => {});
+};
+
+function copyTextToClipboard(text) {
+    if (!text) return Promise.reject(new Error('Empty text'));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            const ok = document.execCommand('copy');
+            ta.remove();
+            if (ok) resolve();
+            else reject(new Error('Copy failed'));
+        } catch (err) {
+            ta.remove();
+            reject(err);
+        }
+    });
+}
+
+function flashCopied(el, copiedLabel = 'Copied!', durationMs = 1600) {
+    if (!el) return;
+    if (el._copyTimer) clearTimeout(el._copyTimer);
+    const span = el.querySelector('span');
+    if (span) {
+        if (el.dataset.origLabel === undefined) {
+            el.dataset.origLabel = span.textContent;
+        }
+        span.textContent = copiedLabel;
+    } else {
+        if (el.dataset.origTitle === undefined) {
+            el.dataset.origTitle = el.getAttribute('title') || '';
+        }
+        el.setAttribute('title', copiedLabel);
+    }
+    el.classList.add('copied');
+    el._copyTimer = setTimeout(() => {
+        el.classList.remove('copied');
+        if (span && el.dataset.origLabel !== undefined) {
+            span.textContent = el.dataset.origLabel;
+        } else if (el.dataset.origTitle !== undefined) {
+            el.setAttribute('title', el.dataset.origTitle);
+        }
+        el._copyTimer = null;
+    }, durationMs);
+}
+
+function getActiveBaseMap() {
+    const activeBtn = document.querySelector('.seg-btn[data-basemap].active');
+    return activeBtn ? activeBtn.dataset.basemap : '1862';
+}
+
+function applyPermalinkMapState({ mode, scale, base, hide, range, filter } = {}) {
+    let needsMapRefresh = false;
+
+    if (mode) {
+        state.colorMode = mode;
+        state.activeFilter = null;
+        const modeSelect = document.getElementById('mapColorMode');
+        if (modeSelect) modeSelect.value = mode;
+        needsMapRefresh = true;
+    }
+
+    if (scale) {
+        state.priceMapScaleMode = scale;
+        needsMapRefresh = true;
+    }
+
+    if (base) {
+        document.querySelectorAll('.seg-btn[data-basemap]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.basemap === base);
+        });
+        setBaseMap(base);
+    }
+
+    if (hide) {
+        const showWalls = !hide.includes('walls');
+        const showInst = !hide.includes('inst');
+        const toggleWallsEl = document.getElementById('toggleWalls');
+        const toggleInstEl = document.getElementById('toggleInstitutions');
+        if (toggleWallsEl) toggleWallsEl.checked = showWalls;
+        if (toggleInstEl) toggleInstEl.checked = showInst;
+        toggleOverlay('walls', showWalls);
+        toggleOverlay('institutions', showInst);
+    }
+
+    if (range) {
+        setActiveRange(range.start, range.end, { refreshMap: false, stopPlay: true });
+        needsMapRefresh = true;
+    }
+
+    if (filter && state.colorMode !== 'price') {
+        const lower = filter.toLowerCase();
+        if (lower === 'other') {
+            state.activeFilter = 'other';
+            needsMapRefresh = true;
+        } else {
+            const palette = state.palettes[state.colorMode] || {};
+            const matchedKey = Object.hasOwn(palette, filter)
+                ? filter
+                : Object.keys(palette).find(k => k.toLowerCase() === lower);
+            if (matchedKey) {
+                state.activeFilter = matchedKey;
+                needsMapRefresh = true;
+            } else {
+                console.warn(`Unknown filter "${filter}" for mode "${state.colorMode}"`);
+            }
+        }
+    }
+
+    if (needsMapRefresh) {
+        updatePriceWarningBanner();
+        updateMap(true);
+        updateLegend();
+    }
+}
+
+window.copyDossierLink = function (btnEl) {
+    const url = getDossierPermalinkUrl();
+    if (!url) return;
+    copyTextToClipboard(url).then(() => flashCopied(btnEl, 'Copied!')).catch(() => {});
+};
+
+window.copyCardLink = function (docId, btnEl) {
+    const url = getCardPermalinkUrl(docId);
+    if (!url) return;
+    copyTextToClipboard(url).then(() => flashCopied(btnEl, 'Copied!')).catch(() => {});
 };
 
 window.toggleTimelineSection = function (contentId, iconId, scrollIntoViewIfOpening = false) {
@@ -347,6 +488,7 @@ function setActiveRange(startYear, endYear, options = {}) {
     state.currentSelectedYear = s;
 
     syncTimeRangeUI();
+    syncYearHash();
 
     if (refreshMap) {
         updateMap(true);
@@ -700,6 +842,62 @@ document.addEventListener('DOMContentLoaded', () => {
             state.activeFilter = null;
             resetLegendHighlight();
             updateLegend();
+        });
+    }
+
+    // Header Share View Button & Popover
+    const shareViewBtn = document.getElementById('share-view-btn');
+    const sharePopover = document.getElementById('share-popover');
+    const closeSharePopover = () => {
+        if (sharePopover && !sharePopover.hidden) {
+            sharePopover.hidden = true;
+            if (shareViewBtn) shareViewBtn.setAttribute('aria-expanded', 'false');
+        }
+    };
+
+    const copyCurrentMapView = () => {
+        const toggleWallsEl = document.getElementById('toggleWalls');
+        const toggleInstEl = document.getElementById('toggleInstitutions');
+        const url = getShareViewUrl({
+            map,
+            baseMap: getActiveBaseMap(),
+            showWalls: toggleWallsEl ? toggleWallsEl.checked : true,
+            showInstitutions: toggleInstEl ? toggleInstEl.checked : true
+        });
+        copyTextToClipboard(url).then(() => flashCopied(shareViewBtn, 'Copied!')).catch(() => {});
+    };
+
+    if (shareViewBtn && sharePopover) {
+        shareViewBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.currentProperty) {
+                const nextHidden = !sharePopover.hidden;
+                sharePopover.hidden = nextHidden;
+                shareViewBtn.setAttribute('aria-expanded', String(!nextHidden));
+            } else {
+                closeSharePopover();
+                copyCurrentMapView();
+            }
+        });
+
+        sharePopover.querySelectorAll('[data-share-kind]').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const kind = item.dataset.shareKind;
+                closeSharePopover();
+                if (kind === 'dossier') {
+                    const url = getDossierPermalinkUrl();
+                    if (url) copyTextToClipboard(url).then(() => flashCopied(shareViewBtn, 'Copied!')).catch(() => {});
+                } else {
+                    copyCurrentMapView();
+                }
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.share-menu-wrap')) {
+                closeSharePopover();
+            }
         });
     }
 
@@ -1123,6 +1321,10 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             searchInput.focus();
         } else if (e.key === 'Escape') {
+            if (sharePopover && !sharePopover.hidden) {
+                closeSharePopover();
+                return;
+            }
             const docModal = document.getElementById('modal-overlay');
             const introModal = document.getElementById('intro-modal-overlay');
             const welcomeModal = document.getElementById('welcome-prompt-overlay');
@@ -1305,7 +1507,13 @@ Promise.all([
         hint.style.display = 'flex';
     }
 
-    startPermalinks({ open: focusProperty, openCard: openModal, closeCard: closeModal });
+    startPermalinks({
+        applyView: applyPermalinkMapState,
+        open: focusProperty,
+        openCard: openModal,
+        closeCard: closeModal,
+        setCamera: ({ lat, lng, zoom }) => map.setView([lat, lng], zoom, { animate: false })
+    });
 }).catch(err => {
     console.error('Error loading data:', err);
     const loadingText = document.getElementById('loading-text');
@@ -1349,6 +1557,19 @@ fetch('intro.html')
     .then(response => response.text())
     .then(html => {
         document.body.insertAdjacentHTML('beforeend', html);
+
+        const introToc = document.getElementById('intro-toc');
+        if (introToc) {
+            introToc.addEventListener('click', (e) => {
+                const link = e.target.closest('a[href^="#"]');
+                if (!link) return;
+                const target = document.getElementById(link.getAttribute('href').slice(1));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        }
 
         // A link to a dossier leads straight to it, without the welcome prompt in front
         if (SHOW_WELCOME_PROMPT && !localStorage.getItem('hasSeenIntroPrompt') && !readPermalink()) {

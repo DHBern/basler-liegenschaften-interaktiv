@@ -443,6 +443,11 @@ body {
     flex-shrink: 0;
 }
 
+.share-menu-wrap {
+    position: relative;
+}
+
+#share-view-btn,
 #intro-toggle-btn {
     display: inline-flex;
     align-items: center;
@@ -459,9 +464,66 @@ body {
     transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
+#share-view-btn:hover,
 #intro-toggle-btn:hover {
     background: var(--bg-inset);
     border-color: var(--ink-secondary);
+}
+
+#share-view-btn.copied {
+    border-color: var(--accent-verdigris);
+    color: var(--accent-verdigris);
+}
+
+.share-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 245px;
+    padding: 5px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.share-popover[hidden] {
+    display: none;
+}
+
+.share-popover-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 7px 10px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    text-align: left;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: background 0.12s;
+}
+
+.share-popover-item:hover {
+    background: var(--bg-inset);
+}
+
+.share-item-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+}
+
+.share-item-desc {
+    font-size: 11px;
+    color: var(--ink-muted);
 }
 
 /* ==========================================================================
@@ -1347,6 +1409,7 @@ body {
     gap: 4px;
 }
 
+#sidebar-copy-link-btn,
 #sidebar-collapse-btn,
 #sidebar-close-btn {
     background: none;
@@ -1364,11 +1427,18 @@ body {
     transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 
+#sidebar-copy-link-btn:hover,
 #sidebar-collapse-btn:hover,
 #sidebar-close-btn:hover {
     background: var(--bg-inset);
     border-color: var(--border-hairline);
     color: var(--ink-primary);
+}
+
+#sidebar-copy-link-btn.copied {
+    color: var(--accent-verdigris);
+    border-color: var(--accent-verdigris);
+    background: var(--bg-inset);
 }
 
 #sidebar-title {
@@ -2725,6 +2795,17 @@ body {
 .xml-download-btn:disabled {
     opacity: 0.6;
     cursor: wait;
+}
+
+.modal-copy-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.modal-copy-link-btn.copied {
+    border-color: var(--accent-verdigris);
+    color: var(--accent-verdigris);
 }
 
 .xml-github-link {
